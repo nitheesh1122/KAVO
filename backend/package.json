@@ -1,0 +1,27 @@
+{
+  "name": "@kavo/backend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kavo API — Express 4 + Mongoose.",
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kavo/shared": "0.0.0",
+    "express": "4.22.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "4.17.25",
+    "@types/supertest": "7.2.1",
+    "supertest": "7.3.1",
+    "tsx": "4.23.15",
+    "vitest": "4.1.12"
+  }
+}

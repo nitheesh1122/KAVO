@@ -1,0 +1,131 @@
+# Kavo — Decision Ledger
+
+> Every design decision that shapes the Kavo v1 build, resolved through the **TypeSafe Jev API** (`model: jev-latest`, `POST https://api.typesafe.ai/v1/systemone`) on 2026-09-27.
+> Method: batched Speculative Fan-Out calls; close calls re-asked with sharper context; final ties decomposed into atomic Noul judgments and composed by pre-committed rules.
+> Raw request/response evidence: archived in `.commandcode/backup-docs.zip`. Build spec that consumes these decisions: `docs/KAVO_SYSTEMS_DESIGN.md`.
+
+**Confidence policy** (applied consistently): confidence ≥0.6 → adopted · 0.45–0.6 → adopted + watch flag · <0.45 → re-asked; if still unresolved → decomposed and composed by rule; residual uncertainty flagged in the spec.
+
+---
+
+## Round 1 — architecture decisions (13 questions, one call)
+
+Model `jev-1.13.0` · 904 ms · 1,871 in / 550 out tokens.
+
+| ID | Decision | Jev choice | Confidence | Notes |
+|---|---|---|---|---|
+| d01 | Backend runtime | `express_mongoose` | **1.00** | Unanimous vs Fastify/NestJS |
+| d02 | Async processing | `inprocess_queue` | **0.83** | p-queue + node-cron; no Redis in v1 |
+| d03 | Auth token model | `access_refresh` | 0.13 | → re-asked in Round 2 |
+| d04 | Money representation | `integer_minor` | **0.65** | Integer minor units (paise) |
+| d05 | Transfer in enum | `two_kinds` | 0.01 | Dead tie → re-asked |
+| d06 | Review storage | `separate_queue` | 0.23 | → decomposed in Round 4 |
+| d07 | Low-confidence mapping UX | `confirm_then_resume` | **0.94** | `needs_confirmation` batch + editor |
+| d08 | Hosting | `render_vercel_atlas` | **0.82** | Docs' stack confirmed |
+| d09 | Observability | `pino_sentry` | **0.96** | Structured logs + error tracking |
+| d10 | Password hashing | `bcryptjs` | **0.89** | Pure JS, Windows-safe |
+| d11 | Session/CSRF model | `cookie_csrf` | **0.81** | httpOnly refresh cookie + CSRF token |
+| d12 | Repo & contract | `monorepo_shared` | 0.58 | → confirmed in Round 2 |
+| d13 | Review UX scope | `badges_and_filter` | 0.25 | Flip-flopped later → decomposed in Round 4 |
+
+## Round 2 — refinement of the four close calls (5 questions)
+
+Model `jev-1.13.0` · 705 ms · 1,127 in / 197 out tokens.
+
+| ID | Decision | Jev choice | Confidence | Outcome |
+|---|---|---|---|---|
+| r03 | Token model with security context | `access_refresh` | **0.98** | **ADOPTED** — rotating refresh + reuse detection |
+| r05 | Kinds conflict (docs vs decision layer) | `three_kinds` | **0.81** | **ADOPTED** — `income \| expense \| transfer` |
+| r12 | Repo layout, second pass | `monorepo_shared` | **0.77** | **ADOPTED** — npm workspaces + shared Zod package |
+| r06 | Review storage, second pass | `separate_queue` | 0.27 | Leaned same way but unresolved → Round 4 |
+| r13 | Review UX, second pass | `badges_and_filter` | 0.16 | Still unresolved (probs 0.58/0.42) → Round 4 |
+
+## Round 3 — feature, privacy & product decisions (12 questions)
+
+Model `jev-1.13.0` · 802 ms · 2,107 in / 520 out tokens.
+
+| ID | Decision | Jev choice | Confidence | Outcome |
+|---|---|---|---|---|
+| insights_v1 | Insights surface in v1 | `deterministic_strip` | **0.90** | **ADOPTED** — computed strip, no AI |
+| currency_v1 | Currency handling | `inr_only` | **0.99** | **ADOPTED** — INR, code stored per row |
+| dedupe_scope | Duplicate protection | `exact_only` | 0.51 | Watch; refined in Round 4 |
+| review_store | Review storage | `separate_queue` | 0.07 | → Round 4 |
+| privacy_payload | What we send to TypeSafe | `description_and_amount` | 0.43 | Re-asked as decomposed privacy question → Round 4 (flipped to `description_only`) |
+| privacy_notice | Disclosure approach | `first_upload_notice_plus_privacy_page` | **0.94** | **ADOPTED** |
+| reprocess_action | Re-run after correction | `visible_reprocess` | **0.91** | **ADOPTED** — "apply to similar" action |
+| review_ux | Review UX | `full_review_page` | 0.50 | Flip-flopped vs Round 1/2 → Round 4 |
+| recovery_v1 | Account recovery | `deferred_admin_reset` | 0.33 | Low confidence → Round 4 (flipped) |
+| budget_model | Budget lifecycle | `hybrid` | 0.41 | Low confidence → Round 4 (resolved to standing rule) |
+| onboarding_steps | First-run scope | `upload_only` | **0.64** | **ADOPTED** — exactly Kavo's flow |
+| date_ambiguity | Ambiguous DD/MM vs MM/DD | `per_file_confirm` | **0.98** | **ADOPTED** — folded into mapping confirmation |
+
+## Round 4 — decomposition & composition (8 atomic Nouls)
+
+Model `jev-1.13.0` · 730 ms · 1,086 in / 158 out tokens. Atomic judgments, combined by pre-committed rules (deterministic composition in code — the TypeSafe-recommended pattern).
+
+| Atomic question | noul |
+|---|---|
+| Guided review page materially improves trust? (`q_review_trust`) | 0.54 |
+| Dedicated review page is a significant scope risk for solo v1? (`q_review_scope`) | **0.66** |
+| Sending amounts materially weakens the trust-first privacy position? (`q_amount_privacy`) | **0.81** |
+| Do amounts materially improve categorization accuracy? (`q_amount_value`) | 0.65 |
+| Separate collection meaningfully better audit trail? (`q_audit_trail`) | **0.60** |
+| Per-month budget overrides meaningfully useful? (`q_budget_flex`) | 0.57 |
+| Manual reset materially worse UX / trust risk? (`q_recovery_ux`) | **0.60** |
+| Near-duplicates common enough for v1 handling? (`q_fuzzy_dupes`) | 0.54 |
+
+**Pre-committed composition rules and outcomes:**
+
+| Final decision | Rule | Outcome |
+|---|---|---|
+| review_ux | full page only if trust ≥0.55 **and** scope risk ≤0.55 | **`badges_and_filter`** (scope risk 0.66 wins) |
+| review_store | separate queue if audit ≥0.6 | **`separate_queue`** (0.60) |
+| privacy_payload | description-only if amount-privacy ≥0.6 | **`description_only`** (privacy 0.81 → amounts never leave the server) |
+| budget_model | hybrid if override-value ≥0.6 | **`standing_rule`** (0.57 → lean v1 wins) |
+| recovery_v1 | email reset if lockout-risk ≥0.5 | **`email_reset_link`** (0.60) |
+| dedupe_scope | +Jev fuzzy if near-dup frequency ≥0.5 | **`exact_plus_fuzzy`** (0.54 — watch flag) |
+
+---
+
+## Final adopted matrix (traceability)
+
+| # | Decision | Adopted | Source | SDD § |
+|---|---|---|---|---|
+| 1 | Stack: TypeScript, Express + Mongoose | Express + Mongoose | d01 (1.00) | §3 |
+| 2 | Async: in-process p-queue + node-cron (no Redis) | ✔ | d02 (0.83) | §10 |
+| 3 | Auth: 15-min access token + rotating refresh cookie + CSRF | ✔ | r03 (0.98) | §9 |
+| 4 | Money: integer minor units (paise), signed | ✔ | d04 (0.65) | §5 |
+| 5 | Kinds: `income \| expense \| transfer` | ✔ | r05 (0.81) | §5.5 |
+| 6 | Review items in a dedicated collection | ✔ | Round 4 (0.60) | §5.6 |
+| 7 | Low-confidence mapping → `needs_confirmation` + editor | ✔ | d07 (0.94) | §7 |
+| 8 | Hosting: Render + Vercel + Atlas | ✔ | d08 (0.82) | §12 |
+| 9 | Observability: pino + Sentry | ✔ | d09 (0.96) | §10 |
+| 10 | Hashing: bcryptjs cost 12 | ✔ | d10 (0.89) | §9 |
+| 11 | CSRF: cookie + double-submit token | ✔ | d11 (0.81) | §9 |
+| 12 | Monorepo with shared Zod contracts | ✔ | r12 (0.77) | §4 |
+| 13 | Review UX: inline badges + needs-review filter (no dedicated page in v1) | ✔ | Round 4 (0.66 scope risk) | §8 |
+| 14 | **Privacy: only descriptions (and derived labels) are sent to TypeSafe — never amounts, notes, or identity** | ✔ | Round 4 (0.81) | §9.6, §7 |
+| 15 | Privacy notice before first upload + permanent privacy page | ✔ | 0.94 | §8, §9.6 |
+| 16 | Ambiguous dates → confirm once per file in mapping step | ✔ | 0.98 | §7 |
+| 17 | Budgets: standing monthly rule (no month rows, no overrides in v1) | ✔ | Round 4 (0.57) | §5.7 |
+| 18 | Duplicates: exact hash (unique index) + Jev near-duplicate judgment → review item | ✔ (watch) | Round 4 (0.54) | §7 |
+| 19 | Dashboard insight strip (deterministic, no AI) | ✔ | 0.90 | §8 |
+| 20 | Onboarding: welcome → upload → confirm → dashboard | ✔ | 0.64 | §8 |
+| 21 | Currency: INR only, code persisted per row | ✔ | 0.99 | §5 |
+| 22 | Account recovery: minimal email-based password reset (supersedes Kavo's deferral) | ✔ | Round 4 (0.60) | §9 |
+| 23 | Correction → visible "apply to similar transactions" action | ✔ | 0.91 | §8, §7 |
+
+## Supersessions (this ledger overrides the older docs)
+
+- **Original Kavo doc, §4.3** `amount: Number` → **integer minor units** (decision 4). **§2.6/§4.4** month-keyed budgets → **standing rule** (17). **§2.1/§4.1** single JWT → **access + refresh rotation** (3); **forgot-password deferred** → **minimal email reset included** (22). Kinds enum (5), review surface (6, 13, 18), privacy policy (14), insight strip added (19).
+- **KAVO_JEV_DECISION_PLAN.md** §2 D2/D4 state spec said "signed amount" was sent to Jev → **superseded by decision 14**: amounts never leave the server; D2/D4 receive the *structural kind label* (e.g. "likely expense") instead of the number.
+- Fin-Pod docs (float amounts, month/year budgets, rule-based categorizer) are archived context (backup: `.commandcode/backup-docs.zip`); this ledger + `KAVO_SYSTEMS_DESIGN.md` govern the build.
+
+## Watch list
+
+| Item | Why watching | Trigger to revisit |
+|---|---|---|
+| Fuzzy near-duplicate judgment (18) | Borderline 0.54; adds a Jev call per suspicious pair | If false-positive review items exceed ~1 per upload in real use, drop to exact-only |
+| Review queue volume | Cold start = high uncertainty → many pending items | If pending items consistently exceed ~10% of a batch, sharpen D2 question wording before adding UX |
+| `description_only` accuracy (14) | Amounts did carry some signal (0.65); we chose privacy anyway | If categorization eval on real statements falls below 90%, revisit question wording first, payload second |
+| Insight strip copy | Deterministic only — must never imply AI judgment | If users ask for deeper insights, that is the M3 Jev-ranked feed, not a tweak here |

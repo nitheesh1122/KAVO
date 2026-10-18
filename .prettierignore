@@ -1,0 +1,9 @@
+# Approved specifications are edited deliberately, never reformatted by tooling.
+docs/
+
+package-lock.json
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/

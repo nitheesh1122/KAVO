@@ -1,0 +1,44 @@
+{
+  "name": "kavo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kavo — personal finance tracker for the Indian market (monorepo).",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=20.19.0 <21"
+  },
+  "scripts": {
+    "build:shared": "npm run build -w @kavo/shared",
+    "build": "npm run build:shared && npm run build -w @kavo/backend -w @kavo/frontend",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build:shared && npm run test --workspaces --if-present && npm run test:scripts",
+    "test:scripts": "node --test scripts/check-decision-hygiene.test.mjs",
+    "test:e2e": "npm run build:shared && npm run test:e2e -w @kavo/frontend",
+    "check:hygiene": "node scripts/check-decision-hygiene.mjs",
+    "dev:backend": "npm run build:shared && npm run dev -w @kavo/backend",
+    "dev:frontend": "npm run build:shared && npm run dev -w @kavo/frontend"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "20.19.43",
+    "eslint": "10.13.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.7",
+    "globals": "17.13.0",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.71.2",
+    "vite": "7.3.7"
+  },
+  "overrides": {
+    "vite": "$vite"
+  }
+}
