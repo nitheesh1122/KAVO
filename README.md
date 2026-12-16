@@ -3,8 +3,9 @@
 Personal finance tracker for the Indian market: _upload a statement, understand your money,
 in under a minute — without giving up your bank login._
 
-> **Status: repository foundation only.** No product features are implemented yet. The build
-> proceeds in the phases of [`docs/KAVO_SYSTEMS_DESIGN.md`](docs/KAVO_SYSTEMS_DESIGN.md) §11.
+> **Status: Phase A (foundation) complete.** Auth (register, login, rotating refresh sessions,
+> logout, password reset), the app shell, auth pages, the privacy page and the Jev decision-layer
+> skeleton are implemented. Statement upload (Phase B) is next. The build proceeds in the phases of [`docs/KAVO_SYSTEMS_DESIGN.md`](docs/KAVO_SYSTEMS_DESIGN.md) §11.
 > Contributors and coding agents must follow [`AGENTS.md`](AGENTS.md).
 
 ## Specifications
@@ -46,21 +47,26 @@ cp frontend/.env.example frontend/.env     # optional today; placeholders only
 npx playwright install chromium   # only needed for E2E tests
 ```
 
-No database, TypeSafe key or other secret is needed to build or test the current scaffold.
+Running the API locally needs MongoDB (`MONGODB_URI`) and real values for the secrets in
+`backend/.env`. Generate each one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`;
+they must all differ. Reset emails print to the API console in development.
+
+Tests need no database or secrets: integration tests and the E2E API start an in-memory MongoDB
+(`mongodb-memory-server`), which downloads a MongoDB binary on first run.
 
 ## Commands (run from the repository root)
 
-| Command                 | What it does                                                           |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `npm run dev:backend`   | Build `shared`, then run the API with reload (`http://localhost:4000`) |
-| `npm run dev:frontend`  | Build `shared`, then run Vite (`http://localhost:5173`)                |
-| `npm run build`         | Build `shared`, `backend` and `frontend`                               |
-| `npm run typecheck`     | Strict type-check every workspace                                      |
-| `npm run lint`          | ESLint across the monorepo                                             |
-| `npm run format`        | Format with Prettier (`format:check` to verify only)                   |
-| `npm test`              | Vitest (shared, backend, frontend) + hygiene-gate self-tests           |
-| `npm run test:e2e`      | Playwright smoke tests against a production build of the frontend      |
-| `npm run check:hygiene` | Fail on hardcoded judgment (keyword maps, 80/100 thresholds)           |
+| Command                 | What it does                                                            |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `npm run dev:backend`   | Build `shared`, then run the API with reload (`http://localhost:4000`)  |
+| `npm run dev:frontend`  | Build `shared`, then run Vite (`http://localhost:5173`)                 |
+| `npm run build`         | Build `shared`, `backend` and `frontend`                                |
+| `npm run typecheck`     | Strict type-check every workspace                                       |
+| `npm run lint`          | ESLint across the monorepo                                              |
+| `npm run format`        | Format with Prettier (`format:check` to verify only)                    |
+| `npm test`              | Vitest (shared, backend, frontend) + hygiene-gate self-tests            |
+| `npm run test:e2e`      | Playwright E2E: production frontend build + test API on in-memory Mongo |
+| `npm run check:hygiene` | Fail on hardcoded judgment (keyword maps, 80/100 thresholds)            |
 
 `shared` is consumed through its built output (`shared/dist`), so the root scripts build it
 first. If you run a single workspace script directly, run `npm run build:shared` beforehand.
@@ -85,12 +91,18 @@ Never commit real values. `.env` files are git-ignored.
 
 ## Dependencies
 
-Installed now — only what the scaffold uses:
+Installed:
 
 | Package                                                                    | Purpose                                       |
 | -------------------------------------------------------------------------- | --------------------------------------------- |
 | `zod`                                                                      | Shared schemas; backend env validation        |
 | `express`                                                                  | API framework (v4)                            |
+| `mongoose`                                                                 | MongoDB models                                |
+| `bcryptjs`, `jose`                                                         | Password hashing (cost 12); access JWTs       |
+| `cookie-parser`, `cors`, `helmet`, `express-rate-limit`                    | Session cookies, CORS, headers, rate limits   |
+| `pino`                                                                     | Structured, redacted logs                     |
+| `react-hook-form`, `@hookform/resolvers`                                   | Forms validated with the shared Zod schemas   |
+| `mongodb-memory-server`                                                    | In-memory MongoDB for tests and E2E           |
 | `react`, `react-dom` (18), `react-router` (7), `@tanstack/react-query` (5) | SPA, routing, server state                    |
 | `tailwindcss` (3), `postcss`, `autoprefixer`                               | Styling                                       |
 | `typescript` (5), `tsx`                                                    | Type-checking/compilation; backend dev runner |
@@ -99,10 +111,8 @@ Installed now — only what the scaffold uses:
 | `@playwright/test`                                                         | E2E tests                                     |
 | `eslint`, `typescript-eslint`, React hooks/refresh plugins, `prettier`     | Linting and formatting                        |
 
-Approved but intentionally **not installed yet** — each is added with the phase that first
-uses it: `mongoose`, `bcryptjs`, JWT/cookie/CSRF/helmet/cors/rate-limit middleware, `pino`,
-`@sentry/*` (Phase A); `papaparse`, `multer`, `p-queue`, `node-cron` (Phase B);
-`react-hook-form` + `@hookform/resolvers` (Phase A forms); `recharts` (Phase C dashboard).
+Approved but intentionally **not installed yet**: `@sentry/*` (needs a DSN; with observability
+hardening), `papaparse`, `multer`, `p-queue`, `node-cron` (Phase B), `recharts` (Phase C).
 
 All versions are pinned exactly; `package-lock.json` is committed and CI installs with `npm ci`.
 

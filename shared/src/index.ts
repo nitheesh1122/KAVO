@@ -1,4 +1,35 @@
 export { ERROR_CODES } from './constants/errorCodes.js';
+export { PASSWORD_DENYLIST } from './constants/passwordDenylist.js';
+export { PRIVACY_NOTICE } from './constants/privacy.js';
+export type { PrivacyNotice } from './constants/privacy.js';
+export {
+  emailSchema,
+  forgotPasswordRequestSchema,
+  loginRequestSchema,
+  loginResponseSchema,
+  meResponseSchema,
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MESSAGES,
+  PASSWORD_MIN_LENGTH,
+  passwordSchema,
+  refreshResponseSchema,
+  registerRequestSchema,
+  registerResponseSchema,
+  resetPasswordRequestSchema,
+  userPrefsSchema,
+} from './schemas/auth.js';
 export { errorEnvelopeSchema, successEnvelopeSchema } from './schemas/envelope.js';
 export { amountMinorSchema } from './schemas/money.js';
-export type { AmountMinor, ErrorCode, ErrorEnvelope } from './types/index.js';
+export type {
+  AmountMinor,
+  ErrorCode,
+  ErrorEnvelope,
+  ForgotPasswordRequest,
+  LoginRequest,
+  LoginResponse,
+  MeResponse,
+  RefreshResponse,
+  RegisterRequest,
+  RegisterResponse,
+  ResetPasswordRequest,
+} from './types/index.js';

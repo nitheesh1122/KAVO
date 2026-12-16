@@ -129,3 +129,36 @@ Model `jev-1.13.0` · 730 ms · 1,086 in / 158 out tokens. Atomic judgments, com
 | Review queue volume | Cold start = high uncertainty → many pending items | If pending items consistently exceed ~10% of a batch, sharpen D2 question wording before adding UX |
 | `description_only` accuracy (14) | Amounts did carry some signal (0.65); we chose privacy anyway | If categorization eval on real statements falls below 90%, revisit question wording first, payload second |
 | Insight strip copy | Deterministic only — must never imply AI judgment | If users ask for deeper insights, that is the M3 Jev-ranked feed, not a tweak here |
+
+## Phase A implementation notes & open gaps (2026-12-16)
+
+Recorded per AGENTS.md rule 11. **Resolved** items are implementation defaults that no spec
+section fixes; they can be changed without re-deciding anything else. **Open** items are genuine
+gaps that block later phases and must be resolved (via Jev where judgment applies) before that
+phase's code is written.
+
+| # | Item | Status | Resolution / what is needed |
+|---|---|---|---|
+| A1 | TypeSafe wire format | Resolved | The repo had no request/response sample (`.commandcode/backup-docs.zip` is not present). `client.ts` follows the published System One reference: body `{model, state, questions}`, Bearer auth, answers typed `noul`/`choice`/`score`/`refusal`, `usage.{input_tokens, output_tokens, cost}`. Every response is schema-validated, so a format difference fails into the review path and can't produce a wrong answer. **Confirm with the §13 smoke call** (one live call) and record a fixture; also confirm that `usage.cost` is USD. |
+| A2 | Breaker failure limit, retry backoff | Resolved | 5 consecutive failures open the breaker; retries back off 500 ms → 1 s → 2 s (cap 4 s). Both are in `services/jev/policy.ts`. |
+| A3 | Console email transport in production | Resolved | Env validation refuses `EMAIL_PROVIDER=console` when `NODE_ENV=production`, because it would print reset links into the logs. **A real provider must be added before Phase F.** |
+| A4 | Reset link format | Resolved | `APP_URL/reset-password#token=…`. A fragment rather than a query string, so the token never reaches a server log or a `Referer` header. Starting a new reset invalidates any earlier unused link. |
+| A5 | Login/refresh cookie mechanics | Resolved | Refresh cookie `kavo_rt` is httpOnly, Path=`/api/v1/auth`, SameSite=Lax, and Secure in production. CSRF cookie `kavo_csrf` is readable and carries a server-signed `nonce.hmac` token, which must be echoed in `X-CSRF-Token`. CSRF is enforced on every `/api/v1` mutation outside the §6 exempt list, including `logout`. |
+| A6 | Same-site hosting requirement | **Open (Phase F)** | SameSite=Lax cookies and the readable CSRF cookie only work if the SPA and API are on the same site, e.g. `app.<domain>` and `api.<domain>` with `COOKIE_DOMAIN=<domain>`. Default `*.vercel.app` and `*.onrender.com` hostnames are cross-site and **will not work**. Pick the production domain layout before deploying. |
+| A7 | v1 category list | **Open (blocks Phase B / D2)** | §1 says "13 categories + `Other`", but no document names them or gives per-category guidance. `questions.ts` takes the list as a parameter until it is decided. Needed: the 13 names (into `shared/constants`) plus one guidance line each for the D2 criteria. |
+| A8 | D1 sample rows vs. decision 14 | **Open (blocks Phase B / D1)** | §7 says D1 sends "headers + 5 sample rows (strings only)", but sample rows of a statement include amount and balance cells, which §9.6 says are never sent. The outbound privacy guard currently **blocks** amount-shaped strings, so D1 can't send raw rows as written. Decide between (a) sending only non-numeric cells and replacing numeric ones with structural tokens such as `<number>` or `<date>`, (b) sending headers only, or (c) an explicit amendment to decision 14. |
+| A9 | `GET /healthz` path | Resolved | Served at `/api/v1/healthz`, following §6 where every route sits under `/api/v1`. |
+
+## Design system decisions (2026-12-16)
+
+Set with the product owner: a **friendly consumer-app feel**, equal priority for **mobile and
+desktop**, and a placeholder wordmark until the real logo arrives.
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **Text-safe `*-ink` shades** (`emerald-ink #047857`, `coral-ink #B91C1C`, `amber-ink #B45309`, `blue-ink #1D4ED8`) are used for text and for fills that carry white text. The §8.3 brand values are kept for fills, icons and charts. | The approved brand colours fail WCAG AA (4.5:1) as text on white: emerald ≈2.5, coral ≈3.8, amber ≈2.1, blue ≈3.7. §8.3 also requires AA, so the palette is extended, not replaced. `frontend/tests/contrast.test.ts` enforces every text pairing. |
+| D2 | **Typeface: Plus Jakarta Sans** (variable, self-hosted through `@fontsource-variable`). | Shortlist tested in Chromium for the ₹ glyph and tabular figures. Onest and Outfit lack ₹; DM Sans lacks tabular figures. Of the rest, Plus Jakarta Sans fit the friendly brief best (runner-up: Figtree). |
+| D3 | **Icons: lucide-react.** | Consistent stroke icons, tree-shaken, and each icon is paired with text (colour is never the sole signal). |
+| D4 | **Navigation: navy sidebar from `md` up; bottom tab bar on phones.** | §8.1 sets the sidebar but doesn't specify mobile. A bottom bar keeps navigation within thumb reach. |
+| D5 | **A `display` size (40px), marketing page only**, alongside the §8.3 scale of 14/16/20/28. | A consumer landing hero needs a larger size; the app UI stays on the four-step scale. |
+| D6 | **Accessibility gate:** axe (WCAG 2.1 A/AA) runs in Playwright on every screen at 1280px and 390px. | Turns §8.3's "WCAG AA minimum" into a blocking check. |

@@ -1,20 +1,82 @@
-import express, { type Express } from 'express';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express, Router } from 'express';
+import helmet from 'helmet';
 
-import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { dbState } from './config/db.js';
+import type { Env } from './config/env.js';
+import type { Logger } from './config/logger.js';
+import { createAuthController } from './controllers/auth.js';
+import { requireAuth } from './middleware/authn.js';
+import { CSRF_HEADER } from './middleware/cookies.js';
+import { requireCsrf } from './middleware/csrf.js';
+import { createErrorHandler, notFoundHandler } from './middleware/error.js';
+import { createGlobalLimiter, createLoginLimiter } from './middleware/rateLimit.js';
+import { requestContext } from './middleware/requestId.js';
+import { authRoutes } from './routes/auth.js';
+import { healthRoutes } from './routes/health.js';
+import { meRoutes } from './routes/me.js';
+import { createAuthService } from './services/auth.js';
+import type { Mailer } from './services/email.js';
+import type { DecisionLayer } from './services/jev/decisionLayer.js';
+
+export interface AppDeps {
+  env: Env;
+  logger: Logger;
+  mailer: Mailer;
+  decisionLayer: Pick<DecisionLayer, 'breakerStatus'>;
+}
 
 /**
  * Builds the Express app without binding a port, so tests can drive it with
- * supertest. The full middleware chain (§2.2) and the /api/v1 routes are added
- * in their phases; until then every request resolves to the NOT_FOUND envelope.
+ * supertest. Middleware order follows §2.2:
+ * requestId·pino → helmet → cors → csrf → rateLimit → authn → validate → handler → error.
  */
-export function createApp(): Express {
+export function createApp(deps: AppDeps): Express {
+  const { env, logger } = deps;
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '100kb' }));
+  // Behind Render's proxy in production: trust exactly one hop for client IPs (rate limits).
+  if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
+  app.use(requestContext(logger));
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN,
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      allowedHeaders: ['authorization', 'content-type', CSRF_HEADER],
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  const api = Router();
+  api.use(requireCsrf(env.CSRF_SECRET));
+  api.use(createGlobalLimiter());
+
+  const authn = requireAuth(env.JWT_ACCESS_SECRET);
+  const authService = createAuthService(
+    {
+      accessSecret: env.JWT_ACCESS_SECRET,
+      refreshSecret: env.JWT_REFRESH_SECRET,
+      accessTtlMs: env.ACCESS_TTL,
+      refreshTtlMs: env.REFRESH_TTL,
+      appUrl: env.APP_URL,
+    },
+    deps.mailer,
+    logger,
+  );
+
+  api.use(healthRoutes({ db: dbState, jevBreaker: () => deps.decisionLayer.breakerStatus() }));
+  api.use('/auth', authRoutes(createAuthController(authService, env), authn, createLoginLimiter()));
+  api.use('/me', meRoutes(authn));
+
+  app.use('/api/v1', api);
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createErrorHandler(logger));
 
   return app;
 }

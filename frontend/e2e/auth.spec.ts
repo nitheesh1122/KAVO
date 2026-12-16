@@ -1,0 +1,103 @@
+import { expect, type Page, test } from '@playwright/test';
+
+import { E2E_API_PORT } from '../playwright.config';
+
+const PASSWORD = 'blue-river-42';
+const NEW_PASSWORD = 'green-hill-77';
+
+const uniqueEmail = () => `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+
+async function register(page: Page, email: string) {
+  await page.goto('/register');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome to Kavo' })).toBeVisible();
+}
+
+async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto('/login');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+test('register → onboarding → reload keeps the session → sign out → sign in', async ({ page }) => {
+  const email = uniqueEmail();
+  await register(page, email);
+  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+
+  // The access token is memory-only; a reload restores the session via the refresh cookie.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Welcome to Kavo' })).toBeVisible();
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(stored).toBe('{}');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+
+  // Signed out: the app is closed and a reload does not bring the session back.
+  await page.goto('/app/dashboard');
+  await expect(page).toHaveURL(/\/login$/);
+
+  await signIn(page, email);
+  await expect(page).toHaveURL(/\/onboarding\/welcome$/);
+});
+
+test('wrong password shows the generic error', async ({ page }) => {
+  const email = uniqueEmail();
+  await register(page, email);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await signIn(page, email, 'not-the-password-1');
+  await expect(page.getByRole('alert')).toHaveText(/Email or password is incorrect/);
+});
+
+test('duplicate registration is refused', async ({ page }) => {
+  const email = uniqueEmail();
+  await register(page, email);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await page.goto('/register');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/already exists/);
+});
+
+test('password reset via emailed link', async ({ page, request }) => {
+  const email = uniqueEmail();
+  await register(page, email);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByRole('status')).toHaveText(/If an account exists/);
+
+  const outbox = await request.get(
+    `http://localhost:${E2E_API_PORT}/__e2e/outbox?to=${encodeURIComponent(email)}`,
+  );
+  const [message] = ((await outbox.json()) as { data: { text: string }[] }).data;
+  const link = /https?:\/\/\S+\/reset-password#token=[\w-]+/.exec(message?.text ?? '')?.[0];
+  expect(link).toBeTruthy();
+
+  await page.goto(link ?? '');
+  await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel('Confirm new password', { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText(/Password updated/)).toBeVisible();
+
+  await signIn(page, email, PASSWORD);
+  await expect(page.getByRole('alert')).toHaveText(/Email or password is incorrect/);
+  await signIn(page, email, NEW_PASSWORD);
+  await expect(page).toHaveURL(/\/onboarding\/welcome$/);
+
+  // The link is single-use.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.goto(link ?? '');
+  await page.getByLabel('New password', { exact: true }).fill('third-pass-99');
+  await page.getByLabel('Confirm new password', { exact: true }).fill('third-pass-99');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/invalid or has expired/);
+});

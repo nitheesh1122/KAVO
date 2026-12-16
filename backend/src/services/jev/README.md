@@ -1,8 +1,10 @@
 # `services/jev/` — decision layer
 
-**Status: not implemented.** This directory reserves the decision layer's place in the
-tree. It contains no code yet; the skeleton lands in Phase A and the decisions D1–D6
-land in Phases B–D (`docs/KAVO_SYSTEMS_DESIGN.md` §11).
+**Status: Phase A skeleton.** The shared plumbing is in place and tested: config, client
+(timeouts, retries), outbound privacy guard, answer cache, telemetry, circuit breaker and the
+`decide()` pipeline. D2–D4 questions have first-draft wording. Nothing calls the layer yet; the
+typed verbs and D1–D6 land in Phases B–D (`docs/KAVO_SYSTEMS_DESIGN.md` §11). Open gaps that
+block Phase B are recorded in `docs/DECISIONS.md` (A1, A7, A8).
 
 Governing documents: `docs/KAVO_JEV_DECISION_PLAN.md` (internals) and
 `docs/KAVO_SYSTEMS_DESIGN.md` §7 (summary). Where they conflict on engineering, the
@@ -19,6 +21,9 @@ systems design wins; amendments are recorded in `docs/DECISIONS.md`.
 | `cache.ts`         | `jevcache` collection + in-memory LRU, keyed by `hash(model, questionSetVersion, canonical state)`            |
 | `telemetry.ts`     | `jevdecisions` audit log: latency, usage, cost — `stateDigest` hash only, never raw content                   |
 | `breaker.ts`       | `JEV_MONTHLY_BUDGET_USD` cost cap + consecutive-failure circuit                                               |
+| `privacy.ts`       | Allow-list guard run on every outbound state before it is sent (decision 14)                                  |
+| `config.ts`        | Reads the TypeSafe/Jev env vars — the only module that does                                                   |
+| `types.ts`         | System One wire types                                                                                         |
 
 ## Invariants
 

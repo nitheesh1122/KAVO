@@ -1,0 +1,56 @@
+/**
+ * Test-only API for Playwright E2E (never deployed): the real app against an
+ * in-memory MongoDB, with a memory mailer whose outbox is readable at
+ * `GET /__e2e/outbox?to=<email>` so the reset flow can be driven end to end.
+ */
+import express from 'express';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+
+import { createApp } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
+import { createLogger } from '../src/config/logger.js';
+import { createMemoryMailer } from '../src/services/email.js';
+import { TEST_ENV_SOURCE } from './helpers/env.js';
+
+const port = Number(process.env.KAVO_E2E_API_PORT ?? 4100);
+const appUrl = process.env.KAVO_E2E_APP_URL ?? 'http://localhost:4173';
+
+const mongo = await MongoMemoryServer.create();
+await mongoose.connect(mongo.getUri(), { dbName: 'kavo-e2e' });
+await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+
+const mailer = createMemoryMailer();
+const env = loadEnv({
+  ...TEST_ENV_SOURCE,
+  PORT: String(port),
+  APP_URL: appUrl,
+  CORS_ORIGIN: appUrl,
+});
+
+const server = express();
+server.get('/__e2e/outbox', (req, res) => {
+  const to = typeof req.query.to === 'string' ? req.query.to.toLowerCase() : undefined;
+  res.json({ data: mailer.outbox.filter((m) => !to || m.to === to) });
+});
+server.use(
+  createApp({
+    env,
+    logger: createLogger('warn'),
+    mailer,
+    decisionLayer: { breakerStatus: () => 'unconfigured' },
+  }),
+);
+
+const http = server.listen(port, () => {
+  console.log(`Kavo E2E API on http://localhost:${port}`);
+});
+
+const shutdown = async () => {
+  http.close();
+  await mongoose.disconnect();
+  await mongo.stop();
+  process.exit(0);
+};
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());
