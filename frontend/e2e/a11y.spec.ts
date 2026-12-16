@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
 
 /** WCAG 2.1 A/AA automated checks (§8.3 "WCAG AA minimum") on every Phase A screen. */
 async function expectAccessible(page: Page) {

@@ -50,9 +50,13 @@ jobs:
 
       # Tailwind CSS v3 (approved stack) pulls build-time packages with advisories that have
       # no v3-compatible fix. Reported here so they stay visible; see README "Known audit findings".
+      # Emits a warning annotation instead of a failing step, so a green job never shows a red
+      # "exit code 1"; the blocking runtime audit above is unaffected.
       - name: Dependency audit (all dependencies, report only)
-        continue-on-error: true
-        run: npm audit --audit-level=high
+        run: |
+          if ! npm audit --audit-level=high; then
+            echo "::warning title=Dev-dependency advisories::npm audit reports high advisories in build-time dependencies (Tailwind CSS v3 toolchain). Runtime dependencies are clean. See README 'Known audit findings'."
+          fi
 
   e2e:
     name: Playwright E2E

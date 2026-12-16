@@ -1,4 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
 
 import { E2E_API_PORT } from '../playwright.config';
 
@@ -81,8 +83,12 @@ test('password reset via emailed link', async ({ page, request }) => {
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
   await page.getByLabel('Email', { exact: true }).fill(email);
+  const sent = page.waitForResponse((res) => res.url().endsWith('/auth/forgot-password'));
   await page.getByRole('button', { name: 'Send reset link' }).click();
-  await expect(page.getByRole('status')).toHaveText(/If an account exists/);
+  const response = await sent;
+  expect(response.status(), await response.text()).toBe(202);
+  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  await expect(page.getByText(/If an account exists/)).toBeVisible();
 
   const outbox = await request.get(
     `http://localhost:${E2E_API_PORT}/__e2e/outbox?to=${encodeURIComponent(email)}`,
