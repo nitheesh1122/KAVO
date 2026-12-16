@@ -3,3 +3,5 @@
 *.jpg binary
 *.ico binary
 *.zip binary
+# Sample statements are byte-exact fixtures (CRLF, BOMs, UTF-16, Windows-1252).
+docs/samples/*.csv binary

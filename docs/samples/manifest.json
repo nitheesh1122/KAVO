@@ -1,0 +1,175 @@
+[
+  {
+    "file": "a-2026-10.csv",
+    "layout": "A",
+    "encoding": "utf-8",
+    "dateFormat": "DD/MM/YY",
+    "mapping": {
+      "date": "Date",
+      "description": "Narration",
+      "debit": "Withdrawal Amt.",
+      "credit": "Deposit Amt.",
+      "balance": "Closing Balance"
+    },
+    "dataRows": 42,
+    "validRows": 42,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 8781845,
+      "debitMinor": -12266017
+    },
+    "notes": "Baseline layout A."
+  },
+  {
+    "file": "a-2026-10-11-overlap.csv",
+    "layout": "A",
+    "encoding": "utf-8",
+    "dateFormat": "DD/MM/YY",
+    "mapping": {
+      "date": "Date",
+      "description": "Narration",
+      "debit": "Withdrawal Amt.",
+      "credit": "Deposit Amt.",
+      "balance": "Closing Balance"
+    },
+    "dataRows": 40,
+    "validRows": 40,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 9006098,
+      "debitMinor": -19676974
+    },
+    "notes": "Repeats the last 10 rows of a-2026-10.csv: importing both must skip exactly 10 exact duplicates."
+  },
+  {
+    "file": "b-2026-11.csv",
+    "layout": "B",
+    "encoding": "utf-8-bom",
+    "dateFormat": "D MMM YYYY",
+    "mapping": {
+      "date": "Txn Date",
+      "description": "Description",
+      "debit": "Debit",
+      "credit": "Credit",
+      "balance": "Balance"
+    },
+    "dataRows": 38,
+    "validRows": 38,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 8829421,
+      "debitMinor": -10580252
+    },
+    "notes": "UTF-8 with BOM; quoted Indian-grouped amounts."
+  },
+  {
+    "file": "b-2026-12.csv",
+    "layout": "B",
+    "encoding": "utf-8",
+    "dateFormat": "D MMM YYYY",
+    "mapping": {
+      "date": "Txn Date",
+      "description": "Description",
+      "debit": "Debit",
+      "credit": "Credit",
+      "balance": "Balance"
+    },
+    "dataRows": 25,
+    "validRows": 25,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 8936286,
+      "debitMinor": -8990446
+    },
+    "notes": "Same layout as b-2026-11 — the mapping cache should hit."
+  },
+  {
+    "file": "c-2026-11.csv",
+    "layout": "C",
+    "encoding": "utf-16le",
+    "dateFormat": "DD-MM-YYYY",
+    "mapping": {
+      "date": "Transaction Date",
+      "description": "Transaction Remarks",
+      "amount": "Amount (INR)",
+      "drCr": "Dr/Cr",
+      "balance": "Balance (INR)"
+    },
+    "dataRows": 35,
+    "validRows": 35,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 9099444,
+      "debitMinor": -16366037
+    },
+    "notes": "UTF-16LE with BOM; unsigned amount + Dr/Cr column."
+  },
+  {
+    "file": "d-2026-09.csv",
+    "layout": "D",
+    "encoding": "windows-1252",
+    "dateFormat": "YYYY-MM-DD",
+    "mapping": {
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount",
+      "balance": "Balance"
+    },
+    "dataRows": 28,
+    "validRows": 28,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 8971231,
+      "debitMinor": -4673635
+    },
+    "notes": "Windows-1252 (not UTF-8): contains \"CAFÉ\" encoded as a single byte."
+  },
+  {
+    "file": "e-ambiguous-dates.csv",
+    "layout": "A",
+    "encoding": "utf-8",
+    "dateFormat": "DD/MM/YYYY",
+    "mapping": {
+      "date": "Date",
+      "description": "Narration",
+      "debit": "Withdrawal Amt.",
+      "credit": "Deposit Amt.",
+      "balance": "Closing Balance"
+    },
+    "dataRows": 20,
+    "validRows": 20,
+    "invalidRows": [],
+    "totals": {
+      "creditMinor": 8720613,
+      "debitMinor": -7565647
+    },
+    "notes": "All days ≤ 12: the date order is ambiguous and must be confirmed by the user."
+  },
+  {
+    "file": "f-malformed-rows.csv",
+    "layout": "B",
+    "encoding": "utf-8",
+    "dateFormat": "D MMM YYYY",
+    "mapping": {
+      "date": "Txn Date",
+      "description": "Description",
+      "debit": "Debit",
+      "credit": "Credit",
+      "balance": "Balance"
+    },
+    "dataRows": 23,
+    "validRows": 18,
+    "invalidRows": [
+      "INVALID_DATE",
+      "INVALID_AMOUNT",
+      "AMOUNT_BOTH_SIDES",
+      "AMOUNT_MISSING",
+      "INVALID_AMOUNT"
+    ],
+    "totals": {
+      "creditMinor": 8788890,
+      "debitMinor": -7310282
+    },
+    "notes": "18 good rows plus 5 rows that must be reported (with reasons), never silently dropped."
+  }
+]

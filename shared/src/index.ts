@@ -22,6 +22,21 @@ export {
 } from './schemas/auth.js';
 export { errorEnvelopeSchema, successEnvelopeSchema } from './schemas/envelope.js';
 export { amountMinorSchema } from './schemas/money.js';
+export {
+  columnMappingSchema,
+  DATE_ORDERS,
+  dateOrderSchema,
+  FILE_ERROR_CODES,
+  MAPPING_FIELDS,
+  ROW_ERROR_CODES,
+} from './schemas/upload.js';
+export type {
+  ColumnMapping,
+  DateOrder,
+  FileErrorCode,
+  MappingField,
+  RowErrorCode,
+} from './schemas/upload.js';
 export type {
   AmountMinor,
   ErrorCode,
