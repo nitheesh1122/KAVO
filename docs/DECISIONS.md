@@ -162,3 +162,10 @@ desktop**, and a placeholder wordmark until the real logo arrives.
 | D4 | **Navigation: navy sidebar from `md` up; bottom tab bar on phones.** | §8.1 sets the sidebar but doesn't specify mobile. A bottom bar keeps navigation within thumb reach. |
 | D5 | **A `display` size (40px), marketing page only**, alongside the §8.3 scale of 14/16/20/28. | A consumer landing hero needs a larger size; the app UI stays on the four-step scale. |
 | D6 | **Accessibility gate:** axe (WCAG 2.1 A/AA) runs in Playwright on every screen at 1280px and 390px. | Turns §8.3's "WCAG AA minimum" into a blocking check. |
+
+## Runtime & dependency policy (2026-12-16)
+
+| # | Decision | Why |
+|---|---|---|
+| R1 | **Runtime: Node.js 24 LTS** (`.nvmrc` `24`, engines `>=24.15.0 <25`, `@types/node` 24.x). **Supersedes** "Node 20" in KAVO_SYSTEMS_DESIGN.md §3. Approved by the product owner. | Node 20 reached end-of-life in April 2026, and Node 22 leaves LTS support in April 2027, before v1 will have been in production long. Node 24 is the current LTS (supported until April 2028). The ecosystem already needs Node 22 or later: jsdom 31 and jest-dom 8 no longer support Node 20. Render and Vercel both run Node 24. |
+| R2 | **Dependabot:** minor and patch updates arrive as one grouped weekly PR. Major updates to React, Vite, Tailwind CSS, Vitest, jest-dom and `@types/node` are ignored. jsdom moves to 31 now that the runtime is Node 24. | Those majors change the approved stack (§3) and each needs its own ledger entry before adoption. Vite 8 also crashes npm's resolver in this monorepo (see README). jest-dom 8 requires Vitest 5, which is a separate test-stack upgrade. |

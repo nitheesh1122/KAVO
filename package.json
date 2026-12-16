@@ -10,7 +10,7 @@
     "frontend"
   ],
   "engines": {
-    "node": ">=20.19.0 <21"
+    "node": ">=24.15.0 <25"
   },
   "scripts": {
     "build:shared": "npm run build -w @kavo/shared",
@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "20.19.43",
+    "@types/node": "24.19.4",
     "eslint": "10.13.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.7",

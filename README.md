@@ -34,9 +34,9 @@ scripts/              repo tooling (decision-hygiene gate)
 
 ## Requirements
 
-- **Node.js 20.19 or later 20.x** (CI runs the latest Node 20 via `.nvmrc`). Vite 7, ESLint 10
-  and jsdom 29 require ≥ 20.19. Other Node majors are not verified for this project.
-- npm 10+ (ships with Node 20).
+- **Node.js 24 LTS (24.15 or later 24.x)**. CI runs the latest Node 24 via `.nvmrc`; see
+  `docs/DECISIONS.md` R1 for why. Other Node majors are not verified for this project.
+- npm 11+ (ships with Node 24).
 
 ## Setup
 
