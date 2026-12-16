@@ -11,7 +11,7 @@ updates:
         update-types: [minor, patch]
     ignore:
       # Majors that change the approved stack (spec §3) need a docs/DECISIONS.md entry
-      # first: React 18, Vite 7 (Vite 8 also crashes npm's resolver here, see README),
+      # first: React 18, React Router 7, Vite 7 (Vite 8 also crashes npm's resolver here, see README),
       # Tailwind CSS 3.
       - dependency-name: react
         update-types: [version-update:semver-major]
@@ -20,6 +20,8 @@ updates:
       - dependency-name: '@types/react'
         update-types: [version-update:semver-major]
       - dependency-name: '@types/react-dom'
+        update-types: [version-update:semver-major]
+      - dependency-name: react-router
         update-types: [version-update:semver-major]
       - dependency-name: vite
         update-types: [version-update:semver-major]
