@@ -39,6 +39,9 @@ server.use(
     logger: createLogger('warn'),
     mailer,
     decisionLayer: { breakerStatus: () => 'unconfigured' },
+    // The suite signs in far more than 10×/min from one IP; the real limit is
+    // covered by the integration tests (tests/integration/auth.test.ts).
+    rateLimits: { globalPerMinute: 10_000, loginPerMinute: 10_000 },
   }),
 );
 

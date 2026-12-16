@@ -1,12 +1,13 @@
+import type { Category } from '@kavo/shared';
+
 import type { JevQuestion } from './types.js';
 
 /**
  * The single catalogue of every Jev question (plan §2, spec §7). Wording lives
  * here and nowhere else; any change to it must bump JEV_QUESTION_SET_VERSION.
  *
- * Phase A status: D2–D4 carry their first drafted wording (spec §14 task 1) and
- * are not yet called — the categorize job wires them in Phase B, where evals
- * validate the wording. D1, D5 and D6 are added with their phases.
+ * D2–D4 carry their first drafted wording (spec §14 task 1); evals validate it
+ * (§12). D1, D5 and D6 are added with their phases.
  */
 
 export const QUESTION_IDS = {
@@ -19,10 +20,36 @@ export const QUESTION_IDS = {
 export const NEW_MERCHANT = 'new';
 
 /**
- * D2 — category. Choice over the v1 categories + `Other`. The category list and
- * each category's guidance are passed in: the list is product data, not wording.
+ * D2 criteria: what each category covers (DECISIONS.md A7). Typed against the
+ * shared list, so adding or renaming a category fails to compile until its
+ * guidance exists here. No merchant names: the descriptions carry those.
  */
-export function categoryQuestion(categories: Readonly<Record<string, string>>): JevQuestion {
+export const CATEGORY_GUIDANCE: Readonly<Record<Category, string>> = {
+  'Food & Dining': 'Restaurants, cafes, bakeries and food-delivery orders.',
+  Groceries:
+    'Supermarkets, neighbourhood stores, vegetables, milk and quick-commerce grocery orders.',
+  Transport: 'Fuel, cabs, autos, metro, buses, parking, tolls and vehicle servicing.',
+  Shopping: 'Clothes, electronics, household items and online marketplace purchases.',
+  'Bills & Utilities':
+    'Electricity, water, cooking gas, mobile recharges and bills, broadband and DTH.',
+  'Rent & Housing': 'Rent, society maintenance, home repairs and household services.',
+  Health: 'Doctors, hospitals, pharmacies, diagnostic labs and health-insurance premiums.',
+  Entertainment: 'Movies, streaming and other subscriptions, events, games and hobbies.',
+  Travel: 'Flights, long-distance trains and buses, hotels and holidays.',
+  Education: 'School or college fees, courses, coaching, books and exam fees.',
+  'EMI & Loans': 'Loan EMIs, credit-card bill payments and other loan repayments.',
+  Investments:
+    'SIPs, mutual funds, stocks, fixed or recurring deposits and life-insurance premiums.',
+  Income: 'Money received: salary, refunds, interest, dividends and cashback.',
+  Other: 'Anything that reasonably fits none of the categories above.',
+};
+
+/**
+ * D2 — category. Choice over the v1 categories + `Other`.
+ */
+export function categoryQuestion(
+  categories: Readonly<Record<string, string>> = CATEGORY_GUIDANCE,
+): JevQuestion {
   return {
     type: 'choice',
     instructions:

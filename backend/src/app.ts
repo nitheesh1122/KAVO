@@ -11,7 +11,12 @@ import { requireAuth } from './middleware/authn.js';
 import { CSRF_HEADER } from './middleware/cookies.js';
 import { requireCsrf } from './middleware/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error.js';
-import { createGlobalLimiter, createLoginLimiter } from './middleware/rateLimit.js';
+import {
+  createGlobalLimiter,
+  createLoginLimiter,
+  RATE_LIMITS,
+  type RateLimits,
+} from './middleware/rateLimit.js';
 import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
@@ -25,6 +30,11 @@ export interface AppDeps {
   logger: Logger;
   mailer: Mailer;
   decisionLayer: Pick<DecisionLayer, 'breakerStatus'>;
+  /**
+   * Test harnesses only (the E2E server signs in many times from one IP).
+   * `server.ts` never passes this, so production always uses RATE_LIMITS.
+   */
+  rateLimits?: RateLimits;
 }
 
 /**
@@ -34,6 +44,7 @@ export interface AppDeps {
  */
 export function createApp(deps: AppDeps): Express {
   const { env, logger } = deps;
+  const limits = deps.rateLimits ?? RATE_LIMITS;
   const app = express();
 
   app.disable('x-powered-by');
@@ -55,7 +66,7 @@ export function createApp(deps: AppDeps): Express {
 
   const api = Router();
   api.use(requireCsrf(env.CSRF_SECRET));
-  api.use(createGlobalLimiter());
+  api.use(createGlobalLimiter(limits.globalPerMinute));
 
   const authn = requireAuth(env.JWT_ACCESS_SECRET);
   const authService = createAuthService(
@@ -71,7 +82,14 @@ export function createApp(deps: AppDeps): Express {
   );
 
   api.use(healthRoutes({ db: dbState, jevBreaker: () => deps.decisionLayer.breakerStatus() }));
-  api.use('/auth', authRoutes(createAuthController(authService, env), authn, createLoginLimiter()));
+  api.use(
+    '/auth',
+    authRoutes(
+      createAuthController(authService, env),
+      authn,
+      createLoginLimiter(limits.loginPerMinute),
+    ),
+  );
   api.use('/me', meRoutes(authn));
 
   app.use('/api/v1', api);

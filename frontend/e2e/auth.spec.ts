@@ -15,6 +15,16 @@ async function register(page: Page, email: string) {
   await expect(page.getByRole('heading', { name: 'Welcome to Kavo' })).toBeVisible();
 }
 
+/**
+ * Signs out and waits for the redirect, which happens only after the server has
+ * revoked the session. Navigating away earlier can abort the logout request,
+ * leaving a live refresh cookie that silently signs the user back in.
+ */
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+}
+
 async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -33,8 +43,7 @@ test('register → onboarding → reload keeps the session → sign out → sign
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).toBe('{}');
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await signOut(page);
 
   // Signed out: the app is closed and a reload does not bring the session back.
   await page.goto('/app/dashboard');
@@ -47,7 +56,7 @@ test('register → onboarding → reload keeps the session → sign out → sign
 test('wrong password shows the generic error', async ({ page }) => {
   const email = uniqueEmail();
   await register(page, email);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
 
   await signIn(page, email, 'not-the-password-1');
   await expect(page.getByRole('alert')).toHaveText(/Email or password is incorrect/);
@@ -56,7 +65,7 @@ test('wrong password shows the generic error', async ({ page }) => {
 test('duplicate registration is refused', async ({ page }) => {
   const email = uniqueEmail();
   await register(page, email);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
 
   await page.goto('/register');
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -68,7 +77,7 @@ test('duplicate registration is refused', async ({ page }) => {
 test('password reset via emailed link', async ({ page, request }) => {
   const email = uniqueEmail();
   await register(page, email);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -94,7 +103,7 @@ test('password reset via emailed link', async ({ page, request }) => {
   await expect(page).toHaveURL(/\/onboarding\/welcome$/);
 
   // The link is single-use.
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await page.goto(link ?? '');
   await page.getByLabel('New password', { exact: true }).fill('third-pass-99');
   await page.getByLabel('Confirm new password', { exact: true }).fill('third-pass-99');

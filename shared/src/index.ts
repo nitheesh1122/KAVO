@@ -1,3 +1,5 @@
+export { CATEGORIES, OTHER_CATEGORY } from './constants/categories.js';
+export type { Category } from './constants/categories.js';
 export { ERROR_CODES } from './constants/errorCodes.js';
 export { PASSWORD_DENYLIST } from './constants/passwordDenylist.js';
 export { PRIVACY_NOTICE } from './constants/privacy.js';

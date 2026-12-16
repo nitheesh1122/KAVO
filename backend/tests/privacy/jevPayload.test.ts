@@ -17,6 +17,7 @@ import {
 import {
   ALLOWED_STATE_KEYS,
   findPrivacyViolations,
+  maskSampleCell,
   PrivacyViolationError,
 } from '../../src/services/jev/privacy.js';
 import type { JevState } from '../../src/services/jev/types.js';
@@ -96,5 +97,40 @@ describe('outbound Jev payloads (decision 14)', () => {
   it('let ordinary descriptions with reference numbers through', () => {
     expect(findPrivacyViolations(rowState)).toEqual([]);
     expect(findPrivacyViolations({ description: 'NEFT-HDFC0001234-SALARY OCT' })).toEqual([]);
+  });
+});
+
+describe('D1 sample-row masking (DECISIONS.md A8)', () => {
+  it.each([
+    ['1,24,500.00', '<amount>'],
+    ['-499', '<amount>'],
+    ['₹ 12,000', '<amount>'],
+    ['Rs. 50 Dr', '<amount>'],
+    ['  ', '<empty>'],
+    ['03/11/2026', '03/11/2026'],
+    ['1 Nov 2026', '1 Nov 2026'],
+    ['UPI/412345678901/COFFEE HOUSE', 'UPI/412345678901/COFFEE HOUSE'],
+    ['UPI/asha.k@okaxis/Paid', 'UPI/<contact>/Paid'],
+    ['refund to asha@example.com', 'refund to <contact>'],
+    ['IMPS 9876543210 rent', 'IMPS <contact> rent'],
+  ])('masks %j as %j', (input, expected) => {
+    expect(maskSampleCell(input)).toBe(expected);
+  });
+
+  it('produces a D1 state the guard accepts', () => {
+    const rows = [
+      ['03/11/2026', 'UPI/asha@okaxis/COFFEE', '1,250.00', '', '45,210.50'],
+      ['04/11/2026', 'NEFT SALARY ACME LTD', '', '85,000.00', '1,30,210.50'],
+    ];
+    const state: JevState = {
+      headers: ['Txn Date', 'Narration', 'Debit', 'Credit', 'Balance'],
+      sampleRows: rows.map((r) => r.map(maskSampleCell)),
+    };
+    expect(findPrivacyViolations(state)).toEqual([]);
+    expect(JSON.stringify(state)).not.toMatch(/1,250|85,000|45,210|asha/);
+  });
+
+  it('still blocks unmasked sample rows', () => {
+    expect(findPrivacyViolations({ sampleRows: [['85,000.00']] })).not.toEqual([]);
   });
 });

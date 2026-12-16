@@ -5,7 +5,25 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # One PR per week for routine minor/patch updates instead of one per package.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Majors that require Node 22+; the project runs on Node 20 (spec §3).
+      # Remove these once the runtime upgrade is decided in docs/DECISIONS.md.
+      - dependency-name: jsdom
+        update-types: [version-update:semver-major]
+      - dependency-name: '@testing-library/jest-dom'
+        update-types: [version-update:semver-major]
+      # Tailwind v4 changes the approved stack (spec §3); needs a DECISIONS.md entry first.
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

@@ -18,11 +18,32 @@ export const ALLOWED_STATE_KEYS: ReadonlySet<string> = new Set([
   // D2 user corrections, fed back as examples: description + chosen category only.
   'examples',
   'category',
+  // D1 column mapping: header names + sample rows masked by `maskSampleCell` (A8).
+  'headers',
+  'sampleRows',
 ]);
 
 const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 /** A cell that is nothing but a money amount, e.g. `1,250.00`, `-499`, `₹ 12,000`, `Rs. 50`. */
 const AMOUNT_LIKE = /^\s*[-+]?\s*(?:₹|rs\.?|inr)?\s*[-+]?\d[\d,]*(?:\.\d+)?\s*(?:cr|dr)?\s*$/i;
+
+/** Contact handles inside a cell: emails, UPI-style `name@bank` handles, Indian mobile numbers. */
+const CONTACT_IN_TEXT = /[^\s/|,;]+@[^\s/|,;]+|(?<!\d)[6-9]\d{9}(?!\d)/g;
+
+export const MASK = { amount: '<amount>', contact: '<contact>', empty: '<empty>' } as const;
+
+/**
+ * Masks one CSV cell for the D1 sample rows (DECISIONS.md A8): a money-shaped
+ * cell becomes `<amount>`, contact handles become `<contact>`, and an empty cell
+ * becomes `<empty>`. Dates and description text pass through so Jev can still
+ * recognise each column's shape. Deterministic (Tier A).
+ */
+export function maskSampleCell(value: string): string {
+  const cell = value.trim();
+  if (cell === '') return MASK.empty;
+  if (AMOUNT_LIKE.test(cell)) return MASK.amount;
+  return cell.replace(CONTACT_IN_TEXT, MASK.contact);
+}
 
 export class PrivacyViolationError extends Error {
   constructor(

@@ -7,7 +7,7 @@
  * (descriptions and derived labels only — never amounts, notes or identity).
  */
 export const PRIVACY_NOTICE = {
-  version: 1,
+  version: 2,
   processor: 'TypeSafe (Jev decision API)',
   headline: 'Only transaction descriptions leave Kavo — never your amounts or identity.',
   summary:
@@ -18,6 +18,7 @@ export const PRIVACY_NOTICE = {
     'Transaction description text, exactly as it appears on your statement',
     'Category names, and labels Kavo derives itself (for example "likely expense")',
     'Column headings from your uploaded file',
+    'A few example rows from your file, with all money figures and contact details blanked out, so Kavo can tell which column is which',
   ],
   neverSent: [
     'Amounts, balances or the size of any transaction',
