@@ -7,12 +7,15 @@ import { RequireOnboarded, RequireOnboarding, RequireSignedOut } from '../featur
 import { SessionProvider } from '../features/auth/session';
 import { DashboardPage } from '../pages/app/DashboardPage';
 import { PrivacyPage } from '../pages/app/PrivacyPage';
+import { UploadsPage } from '../pages/app/UploadsPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { OnboardingConfirmPage } from '../pages/onboarding/ConfirmPage';
+import { OnboardingUploadPage } from '../pages/onboarding/UploadPage';
 import { WelcomePage } from '../pages/onboarding/WelcomePage';
 
 // Dev-only component gallery: the branch is removed from production builds.
@@ -21,8 +24,8 @@ const UiGalleryPage = import.meta.env.DEV
   : null;
 
 /**
- * Route map (§8.1). Zones are filled in phase by phase; Phase A ships marketing,
- * auth, the first onboarding step and the app shell with dashboard + privacy.
+ * Route map (§8.1). Zones are filled in phase by phase: marketing, auth, the
+ * onboarding steps and the app shell with dashboard, uploads and privacy so far.
  */
 export const routes: RouteObject[] = [
   {
@@ -50,6 +53,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/onboarding', element: <Navigate to="/onboarding/welcome" replace /> },
           { path: '/onboarding/welcome', element: <WelcomePage /> },
+          { path: '/onboarding/upload', element: <OnboardingUploadPage /> },
+          { path: '/onboarding/confirm', element: <OnboardingConfirmPage /> },
         ],
       },
       {
@@ -61,6 +66,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate to="/app/dashboard" replace /> },
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'uploads', element: <UploadsPage /> },
               { path: 'privacy', element: <PrivacyPage /> },
             ],
           },

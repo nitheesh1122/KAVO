@@ -1,4 +1,4 @@
-import type { ConfirmMappingRequest } from '@kavo/shared';
+import { batchRowsQuerySchema, type ConfirmMappingRequest } from '@kavo/shared';
 import type { Request, RequestHandler, Response } from 'express';
 
 import { AppError } from '../errors.js';
@@ -37,6 +37,14 @@ export function createUploadsController(uploads: UploadService) {
 
     get: handle(async (req, res) => {
       res.json({ data: await uploads.get(userIdOf(req), idParam(req)) });
+    }),
+
+    rows: handle(async (req, res) => {
+      const query = batchRowsQuerySchema.safeParse(req.query);
+      if (!query.success) {
+        throw new AppError('VALIDATION_FAILED', 400, 'Limit must be between 1 and 50');
+      }
+      res.json({ data: await uploads.rows(userIdOf(req), idParam(req), query.data.limit) });
     }),
 
     confirmMapping: handle(async (req, res) => {

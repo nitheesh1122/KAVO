@@ -1,8 +1,10 @@
 import {
+  type BatchRowView,
   type ColumnMapping,
   columnMappingSchema,
   type ConfirmMappingRequest,
   type DateOrder,
+  PRIVACY_NOTICE,
   type UploadBatchView,
 } from '@kavo/shared';
 import { isValidObjectId, mongo, Types } from 'mongoose';
@@ -13,6 +15,7 @@ import { ReviewItem } from '../models/ReviewItem.js';
 import { Transaction } from '../models/Transaction.js';
 import { type BatchFailureCode, UploadBatch, type UploadBatchDoc } from '../models/UploadBatch.js';
 import { UploadStaging } from '../models/UploadStaging.js';
+import { User } from '../models/User.js';
 import { detectDateOrder } from './ingest/dates.js';
 import { decodeStatement } from './ingest/decode.js';
 import { dedupeHash } from './ingest/dedupe.js';
@@ -346,6 +349,15 @@ export function createUploadService(deps: UploadServiceDeps) {
      * disk, §9.4), stages the parsed rows and queues the batch.
      */
     async createBatch(userId: string, file: UploadedFile): Promise<UploadBatchView> {
+      // Consent is enforced here, not only shown by the UI (DECISIONS.md A15).
+      const user = await User.findById(userId, { prefs: 1 }).lean();
+      if (user?.prefs?.privacyNoticeVersion !== PRIVACY_NOTICE.version) {
+        throw new AppError(
+          'PRIVACY_NOTICE_REQUIRED',
+          403,
+          'Read and accept the privacy notice before uploading',
+        );
+      }
       if (!/\.csv$/i.test(file.originalname)) {
         throw new AppError(
           'UPLOAD_INVALID_TYPE',
@@ -407,6 +419,29 @@ export function createUploadService(deps: UploadServiceDeps) {
         items: page.map((b) => toView(b)),
         nextCursor: docs.length > PAGE ? String(page.at(-1)?._id) : null,
       };
+    },
+
+    /**
+     * A batch's imported rows for the onboarding confirm screen (DECISIONS.md A17):
+     * lowest confidence first, with undecided rows (no confidence) ahead of all.
+     */
+    async rows(userId: string, batchId: string, limit: number): Promise<BatchRowView[]> {
+      const batch = await ownedBatch(userId, batchId);
+      const docs = await Transaction.find({ userId, batchId: batch._id })
+        .sort({ categoryConfidence: 1, date: 1, _id: 1 })
+        .limit(limit)
+        .lean();
+      return docs.map((t) => ({
+        id: String(t._id),
+        date: t.date.toISOString(),
+        description: t.description,
+        amountMinor: t.amountMinor,
+        kind: t.kind,
+        category: t.category,
+        categorySource: t.categorySource,
+        categoryConfidence: t.categoryConfidence ?? null,
+        reviewStatus: t.reviewStatus,
+      }));
     },
 
     async get(userId: string, batchId: string): Promise<UploadBatchView> {

@@ -203,7 +203,10 @@ export function createAuthService(config: AuthConfig, mailer: Mailer, logger: Lo
       return {
         userId: user.id as string,
         email: user.email,
-        prefs: { hideAmounts: user.prefs?.hideAmounts ?? false },
+        prefs: {
+          hideAmounts: user.prefs?.hideAmounts ?? false,
+          privacyNoticeVersion: user.prefs?.privacyNoticeVersion ?? null,
+        },
         onboarding: { completedAt: user.onboarding?.completedAt?.toISOString() ?? null },
       };
     },

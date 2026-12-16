@@ -166,7 +166,7 @@ describe('GET /auth/me', () => {
     const me = successEnvelopeSchema(meResponseSchema).parse(res.body).data;
     expect(me).toMatchObject({
       email: EMAIL,
-      prefs: { hideAmounts: false },
+      prefs: { hideAmounts: false, privacyNoticeVersion: null },
       onboarding: { completedAt: null },
     });
     expect(me).not.toHaveProperty('passwordHash');

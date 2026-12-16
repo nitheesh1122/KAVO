@@ -7,6 +7,7 @@ import { dbState } from './config/db.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthController } from './controllers/auth.js';
+import { createMeController } from './controllers/me.js';
 import { createUploadsController } from './controllers/uploads.js';
 import { requireAuth } from './middleware/authn.js';
 import { CSRF_HEADER } from './middleware/cookies.js';
@@ -26,6 +27,7 @@ import { meRoutes } from './routes/me.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { createAuthService } from './services/auth.js';
 import type { Mailer } from './services/email.js';
+import { createMeService } from './services/me.js';
 import type { DecisionLayer } from './services/jev/decisionLayer.js';
 import type { UploadService } from './services/upload.js';
 
@@ -96,7 +98,7 @@ export function createApp(deps: AppDeps): Express {
       createLoginLimiter(limits.loginPerMinute),
     ),
   );
-  api.use('/me', meRoutes(authn));
+  api.use('/me', meRoutes(createMeController(createMeService()), authn));
   api.use(
     '/uploads',
     uploadRoutes(

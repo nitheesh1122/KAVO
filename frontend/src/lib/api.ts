@@ -68,7 +68,9 @@ interface RequestOptions {
 
 async function send(path: string, { method = 'GET', body }: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { accept: 'application/json' };
-  if (body !== undefined) headers['content-type'] = 'application/json';
+  const isForm = body instanceof FormData;
+  // A FormData body sets its own multipart boundary header.
+  if (body !== undefined && !isForm) headers['content-type'] = 'application/json';
   if (accessToken) headers.authorization = `Bearer ${accessToken}`;
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE);
@@ -79,7 +81,7 @@ async function send(path: string, { method = 'GET', body }: RequestOptions): Pro
       method,
       headers,
       credentials: 'include',
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, 'INTERNAL', 'Could not reach Kavo — check your connection');
@@ -114,20 +116,33 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** Calls the API and unwraps `{ data }`; throws `ApiError` with the server's code. */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export interface Envelope<T, M = Record<string, unknown>> {
+  data: T;
+  meta?: M;
+}
+
+/** Calls the API and returns the whole `{ data, meta? }` envelope (for paged lists). */
+export async function apiEnvelope<T, M = Record<string, unknown>>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<Envelope<T, M>> {
   const res = await send(path, options);
 
   if (res.status === 401 && options.retryOnAuth !== false && accessToken !== null) {
     const err = await toApiError(res);
     if (err.code === 'AUTH_REQUIRED' && (await refreshSession())) {
-      return apiRequest<T>(path, { ...options, retryOnAuth: false });
+      return apiEnvelope<T, M>(path, { ...options, retryOnAuth: false });
     }
     throw err;
   }
   if (!res.ok) throw await toApiError(res);
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) return { data: undefined as T };
 
-  const body = (await res.json().catch(() => null)) as { data: T } | null;
-  return body?.data as T;
+  const body = (await res.json().catch(() => null)) as Envelope<T, M> | null;
+  return body ?? { data: undefined as T };
+}
+
+/** Calls the API and unwraps `{ data }`; throws `ApiError` with the server's code. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await apiEnvelope<T>(path, options)).data;
 }

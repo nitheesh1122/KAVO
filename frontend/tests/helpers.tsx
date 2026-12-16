@@ -15,10 +15,13 @@ export const signedOutHandler: Handler = (url) =>
     ? json(401, { error: { code: 'TOKEN_INVALID', message: 'Session expired — sign in again' } })
     : json(404, { error: { code: 'NOT_FOUND', message: 'Resource not found' } });
 
-export const me = (completedAt: string | null = null) => ({
+export const me = (
+  completedAt: string | null = null,
+  privacyNoticeVersion: number | null = null,
+) => ({
   userId: 'u1',
   email: 'asha@example.com',
-  prefs: { hideAmounts: false },
+  prefs: { hideAmounts: false, privacyNoticeVersion },
   onboarding: { completedAt },
 });
 

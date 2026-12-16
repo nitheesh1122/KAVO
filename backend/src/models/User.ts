@@ -7,6 +7,8 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true },
     prefs: {
       hideAmounts: { type: Boolean, required: true, default: false },
+      /** Accepted `PRIVACY_NOTICE.version`; uploads require the current one (DECISIONS.md A15). */
+      privacyNoticeVersion: { type: Number, default: null },
     },
     onboarding: {
       completedAt: { type: Date, default: null },

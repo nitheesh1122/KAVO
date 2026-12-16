@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, type LucideIcon, ShieldCheck } from 'lucide-react';
+import { FileUp, LayoutDashboard, LogOut, type LucideIcon, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 
@@ -17,6 +17,7 @@ interface NavItem {
 /** Entries are added with the phase that builds each screen (§8.1, §11). */
 const NAV: NavItem[] = [
   { to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/app/uploads', label: 'Uploads', icon: FileUp },
   { to: '/app/privacy', label: 'Privacy', icon: ShieldCheck },
 ];
 

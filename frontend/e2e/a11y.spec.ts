@@ -1,18 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-
+import { expectAccessible } from './axe';
 import { expect, test } from './fixtures';
 
-/** WCAG 2.1 A/AA automated checks (§8.3 "WCAG AA minimum") on every Phase A screen. */
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect(
-    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
-  ).toEqual([]);
-}
-
+/** Automated accessibility checks on every public and Phase A screen. */
 const PUBLIC_PAGES: [string, string | RegExp][] = [
   ['/', /Understand your money/],
   ['/login', 'Sign in'],

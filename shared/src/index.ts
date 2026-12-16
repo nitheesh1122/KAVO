@@ -30,8 +30,19 @@ export {
   MAPPING_FIELDS,
   ROW_ERROR_CODES,
 } from './schemas/upload.js';
-export { confirmMappingRequestSchema, UPLOAD_STATUSES } from './schemas/uploadApi.js';
-export type { ConfirmMappingRequest, UploadBatchView, UploadStatus } from './schemas/uploadApi.js';
+export { updatePrefsRequestSchema } from './schemas/me.js';
+export type { UpdatePrefsRequest } from './schemas/me.js';
+export {
+  batchRowsQuerySchema,
+  confirmMappingRequestSchema,
+  UPLOAD_STATUSES,
+} from './schemas/uploadApi.js';
+export type {
+  BatchRowView,
+  ConfirmMappingRequest,
+  UploadBatchView,
+  UploadStatus,
+} from './schemas/uploadApi.js';
 export type {
   ColumnMapping,
   DateOrder,

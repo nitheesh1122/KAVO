@@ -44,3 +44,21 @@ export interface UploadBatchView {
   /** First rows of the user's own file, only while the batch waits for confirmation. */
   preview?: string[][];
 }
+
+/** `GET /uploads/:id/rows` limit (DECISIONS.md A17). */
+export const batchRowsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+/** One imported row of a batch, as the onboarding confirm screen shows it (A17). */
+export interface BatchRowView {
+  id: string;
+  date: string;
+  description: string;
+  amountMinor: number;
+  kind: 'income' | 'expense' | 'transfer';
+  category: string;
+  categorySource: 'jev' | 'user' | 'import';
+  categoryConfidence: number | null;
+  reviewStatus: 'none' | 'pending' | 'resolved';
+}

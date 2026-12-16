@@ -56,6 +56,7 @@ export function uploadRoutes(
   router.post('/', uploadLimiter, singleCsv(maxBytes), controller.create);
   router.get('/', controller.list);
   router.get('/:id', controller.get);
+  router.get('/:id/rows', controller.rows);
   router.post('/:id/mapping', validateBody(confirmMappingRequestSchema), controller.confirmMapping);
   return router;
 }

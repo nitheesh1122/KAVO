@@ -71,7 +71,11 @@ export const loginResponseSchema = z.object({
 });
 export const refreshResponseSchema = z.object({ accessToken: z.string() });
 
-export const userPrefsSchema = z.object({ hideAmounts: z.boolean() });
+export const userPrefsSchema = z.object({
+  hideAmounts: z.boolean(),
+  /** `PRIVACY_NOTICE.version` the user accepted before uploading; `null` until then (A15). */
+  privacyNoticeVersion: z.number().int().nullable(),
+});
 export const meResponseSchema = z.object({
   userId: z.string(),
   email: z.string(),
