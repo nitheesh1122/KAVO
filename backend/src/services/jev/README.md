@@ -1,10 +1,9 @@
 # `services/jev/` — decision layer
 
-**Status: Phase A skeleton.** The shared plumbing is in place and tested: config, client
-(timeouts, retries), outbound privacy guard, answer cache, telemetry, circuit breaker and the
-`decide()` pipeline. D2–D4 questions have first-draft wording. Nothing calls the layer yet; the
-typed verbs and D1–D6 land in Phases B–D (`docs/KAVO_SYSTEMS_DESIGN.md` §11). Open gaps that
-block Phase B are recorded in `docs/DECISIONS.md` (A1, A7, A8).
+**Status: D1–D4 live (Phase B).** `mapColumns` (D1) and `categorizeRows` (D2–D4) run inside the
+upload pipeline (`services/upload.ts`). Without `TYPESAFE_API_KEY`, every decision is unavailable:
+batches pause for manual mapping, and rows import as `Other` + pending review with the batch flagged
+`degraded`. D5 and D6 land in Phase D.
 
 Governing documents: `docs/KAVO_JEV_DECISION_PLAN.md` (internals) and
 `docs/KAVO_SYSTEMS_DESIGN.md` §7 (summary). Where they conflict on engineering, the

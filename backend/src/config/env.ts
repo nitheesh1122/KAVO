@@ -42,6 +42,8 @@ const envSchema = z
     EMAIL_FROM: z.email().default('no-reply@kavo.local'),
     APP_URL: z.url(),
 
+    UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(20).default(5),
+
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

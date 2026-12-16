@@ -10,6 +10,7 @@ import type { JevState } from './types.js';
  */
 export const ALLOWED_STATE_KEYS: ReadonlySet<string> = new Set([
   // D2/D3/D4 (row decisions): description text + labels Kavo derives itself.
+  'transactions',
   'description',
   'kindLabel',
   'merchantKey',

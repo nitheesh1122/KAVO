@@ -97,3 +97,91 @@ export function buildLayer(replies: Parameters<typeof fakeFetch>[0] = []) {
   });
   return { layer, transport, cache, telemetry, breaker };
 }
+
+export interface ScriptedJevOptions {
+  /** Header list (joined by `|`) → the correct mapping D1 should answer with. */
+  mappings: Map<string, Record<string, string>>;
+  /** D1 confidence for every field (default 0.95 → auto). */
+  mappingConfidence?: number;
+}
+
+/**
+ * A fake TypeSafe that answers whatever questions it is sent, deterministically:
+ * D1 from a known mapping table; D2 cycles high/medium/low confidence by row
+ * index; D3 always says `new`; D4 says `transfer` for self transfers, else
+ * agrees with the structural label. Every request is captured for the privacy
+ * tests.
+ */
+export function scriptedJev(options: ScriptedJevOptions) {
+  const requests: CapturedRequest[] = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const body = JSON.parse(String(init?.body)) as {
+      state: Record<string, unknown>;
+      questions: Record<string, { criteria: Record<string, string> }>;
+    };
+    requests.push({
+      url: String(input),
+      headers: Object.fromEntries(new Headers(init?.headers).entries()),
+      body: body as unknown as Record<string, unknown>,
+    });
+
+    const answers: JevAnswers = {};
+    const choice = (value: string, confidence: number) => ({
+      type: 'choice' as const,
+      choice: value,
+      confidence,
+      probabilities: { [value]: confidence },
+    });
+    const headers = (body.state.headers as string[] | undefined)?.join('|');
+    const mapping = headers ? options.mappings.get(headers) : undefined;
+    const rows = (body.state.transactions as { description: string; kindLabel: string }[]) ?? [];
+
+    for (const id of Object.keys(body.questions)) {
+      const [kind, suffix] = id.split(/_(.+)/) as [string, string];
+      if (kind === 'map') {
+        answers[id] = choice(mapping?.[suffix] ?? '(none)', options.mappingConfidence ?? 0.95);
+      } else if (kind === 'category') {
+        const i = Number(suffix);
+        const [category, confidence] = (
+          [
+            ['Food & Dining', 0.95],
+            ['Shopping', 0.7],
+            ['Transport', 0.4],
+          ] as const
+        )[i % 3] ?? ['Other', 0.1];
+        answers[id] = choice(category, confidence);
+      } else if (kind === 'merchant') {
+        answers[id] = choice('new', 0.9);
+      } else if (kind === 'kind') {
+        const row = rows[Number(suffix)];
+        answers[id] = /SELF TRANSFER/.test(row?.description ?? '')
+          ? choice('transfer', 0.95)
+          : choice(row?.kindLabel === 'likely income' ? 'income' : 'expense', 0.99);
+      }
+    }
+    return Promise.resolve(
+      Response.json({
+        model: 'jev-1.13',
+        answers,
+        usage: { input_tokens: 100, output_tokens: 20, cost: 0.002 },
+      }),
+    );
+  };
+
+  const logger = createLogger('silent');
+  const layer = createDecisionLayer({
+    config: CONFIGURED,
+    logger,
+    client: createJevClient({
+      apiKey: 'test-key',
+      model: 'jev-latest',
+      timeoutMs: 1000,
+      fetch,
+      sleep: () => Promise.resolve(),
+    }),
+    cache: memoryCache(),
+    telemetry: memoryTelemetry(),
+    breaker: createBreaker({ monthlyBudgetUsd: 100 }),
+  });
+  return { layer, requests };
+}

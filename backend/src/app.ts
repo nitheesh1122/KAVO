@@ -7,6 +7,7 @@ import { dbState } from './config/db.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthController } from './controllers/auth.js';
+import { createUploadsController } from './controllers/uploads.js';
 import { requireAuth } from './middleware/authn.js';
 import { CSRF_HEADER } from './middleware/cookies.js';
 import { requireCsrf } from './middleware/csrf.js';
@@ -14,6 +15,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/error.js';
 import {
   createGlobalLimiter,
   createLoginLimiter,
+  createUploadLimiter,
   RATE_LIMITS,
   type RateLimits,
 } from './middleware/rateLimit.js';
@@ -21,15 +23,19 @@ import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
+import { uploadRoutes } from './routes/uploads.js';
 import { createAuthService } from './services/auth.js';
 import type { Mailer } from './services/email.js';
 import type { DecisionLayer } from './services/jev/decisionLayer.js';
+import type { UploadService } from './services/upload.js';
 
 export interface AppDeps {
   env: Env;
   logger: Logger;
   mailer: Mailer;
   decisionLayer: Pick<DecisionLayer, 'breakerStatus'>;
+  /** Built by the caller with its job queue (see server.ts), so tests can drain it. */
+  uploads: UploadService;
   /**
    * Test harnesses only (the E2E server signs in many times from one IP).
    * `server.ts` never passes this, so production always uses RATE_LIMITS.
@@ -91,6 +97,15 @@ export function createApp(deps: AppDeps): Express {
     ),
   );
   api.use('/me', meRoutes(authn));
+  api.use(
+    '/uploads',
+    uploadRoutes(
+      createUploadsController(deps.uploads),
+      authn,
+      createUploadLimiter(limits.uploadsPerHour),
+      env.UPLOAD_MAX_MB * 1024 * 1024,
+    ),
+  );
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

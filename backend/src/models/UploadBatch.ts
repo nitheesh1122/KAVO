@@ -1,32 +1,62 @@
-import { model, Schema, type InferSchemaType } from 'mongoose';
+import { DATE_ORDERS, FILE_ERROR_CODES, ROW_ERROR_CODES, UPLOAD_STATUSES } from '@kavo/shared';
+import { type HydratedDocument, model, Schema, type InferSchemaType } from 'mongoose';
 
-export const UPLOAD_STATUSES = [
-  'queued',
-  'processing',
-  'needs_confirmation',
-  'done',
-  'failed',
+export { UPLOAD_STATUSES };
+
+/** Why a batch is waiting for the user (shown on the confirmation screen). */
+export const CONFIRMATION_REASONS = [
+  'MAPPING_UNCERTAIN',
+  'MAPPING_UNAVAILABLE',
+  'DATE_AMBIGUOUS',
+  'DATE_CONFLICTING',
 ] as const;
 
+/** Batch-level failures beyond the file checks (§6 codes are for HTTP; these are batch states). */
+export const BATCH_FAILURE_CODES = [
+  ...FILE_ERROR_CODES,
+  'NO_VALID_ROWS',
+  'STAGING_EXPIRED',
+  'PROCESSING_ERROR',
+] as const;
+export type BatchFailureCode = (typeof BATCH_FAILURE_CODES)[number];
+
 /**
- * §5.4 `uploadbatches`. Defined in Phase A because login reports `hasUploads`;
- * the upload pipeline that writes it lands in Phase B.
+ * §5.4 `uploadbatches`. Records the header fingerprint and parse metadata, never
+ * the raw file (§9.4).
  */
 const uploadBatchSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    filename: { type: String, required: true },
+    filename: { type: String, required: true, maxlength: 255 },
     fileSize: { type: Number, required: true },
+    encoding: { type: String, default: null },
+    headerFingerprint: { type: String, default: null },
+    headers: { type: [String], default: [] },
     status: { type: String, enum: UPLOAD_STATUSES, required: true, default: 'queued' },
-    failureCode: { type: String, default: null },
+    failureCode: { type: String, enum: [...BATCH_FAILURE_CODES, null], default: null },
+    confirmationReasons: { type: [{ type: String, enum: CONFIRMATION_REASONS }], default: [] },
+    /** Suggested (D1) or confirmed mapping: canonical field → header name. */
     columnMapping: { type: Schema.Types.Mixed, default: {} },
     mappingConfidence: { type: Schema.Types.Mixed, default: {} },
-    dateFormat: { type: String, enum: ['DD/MM/YYYY', 'MM/DD/YYYY'], default: null },
+    mappingConfirmedByUser: { type: Boolean, default: false },
+    dateFormat: { type: String, enum: [...DATE_ORDERS, null], default: null },
     counts: {
       total: { type: Number, default: 0 },
       imported: { type: Number, default: 0 },
       duplicates: { type: Number, default: 0 },
       failed: { type: Number, default: 0 },
+    },
+    /** First rows that could not be imported, with reasons (§9.4: first 20). */
+    rowErrors: {
+      type: [
+        {
+          _id: false,
+          line: { type: Number, required: true },
+          code: { type: String, enum: ROW_ERROR_CODES, required: true },
+          column: { type: String, default: null },
+        },
+      ],
+      default: [],
     },
     decisionStats: {
       calls: { type: Number, default: 0 },
@@ -42,6 +72,8 @@ const uploadBatchSchema = new Schema(
 );
 
 uploadBatchSchema.index({ userId: 1, createdAt: -1 });
+uploadBatchSchema.index({ status: 1, updatedAt: 1 });
 
 export type UploadBatchAttrs = InferSchemaType<typeof uploadBatchSchema>;
+export type UploadBatchDoc = HydratedDocument<UploadBatchAttrs>;
 export const UploadBatch = model('UploadBatch', uploadBatchSchema);

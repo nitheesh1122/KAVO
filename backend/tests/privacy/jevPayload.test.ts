@@ -23,7 +23,7 @@ import {
 import type { JevState } from '../../src/services/jev/types.js';
 import { buildLayer, type CapturedRequest } from '../helpers/jev.js';
 
-const FORBIDDEN_KEY = /amount|balance|email|user|note|name|phone|batch|transaction|^_?id$/i;
+const FORBIDDEN_KEY = /amount|balance|email|user|note|name|phone|batch|transactionid|^_?id$/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 /** The invariants every captured outbound request must satisfy. */

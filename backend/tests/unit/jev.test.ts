@@ -182,7 +182,7 @@ describe('decision layer', () => {
     const second = await layer.decide({ source: 'job', questions: question, state });
 
     expect(first.fromCache).toBe(false);
-    expect(second).toEqual({ answers: first.answers, fromCache: true });
+    expect(second).toEqual({ answers: first.answers, fromCache: true, costUsd: 0 });
     expect(transport.requests).toHaveLength(1);
     expect(telemetry.records).toHaveLength(1);
     expect(telemetry.records[0]?.questionIds).toEqual(['kind']);

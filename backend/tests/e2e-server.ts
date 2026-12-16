@@ -10,7 +10,10 @@ import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
+import { createUploadQueue } from '../src/jobs/uploadQueue.js';
 import { createMemoryMailer } from '../src/services/email.js';
+import { createDecisionLayer } from '../src/services/jev/decisionLayer.js';
+import { createUploadService } from '../src/services/upload.js';
 import { TEST_ENV_SOURCE } from './helpers/env.js';
 
 const port = Number(process.env.KAVO_E2E_API_PORT ?? 4100);
@@ -28,6 +31,21 @@ const env = loadEnv({
   CORS_ORIGIN: appUrl,
 });
 
+// No TypeSafe key in E2E: every decision is unavailable, exercising the review path.
+const logger = createLogger('warn');
+const decisionLayer = createDecisionLayer({
+  config: { configured: false, model: 'jev-latest', timeoutMs: 1000 },
+  logger,
+});
+const queueRef: { enqueue: (id: string) => void } = { enqueue: () => undefined };
+const uploads = createUploadService({
+  decisionLayer,
+  logger,
+  enqueue: (id) => queueRef.enqueue(id),
+  maxBytes: env.UPLOAD_MAX_MB * 1024 * 1024,
+});
+queueRef.enqueue = createUploadQueue(uploads.processBatch, logger).enqueue;
+
 const server = express();
 server.get('/__e2e/outbox', (req, res) => {
   const to = typeof req.query.to === 'string' ? req.query.to.toLowerCase() : undefined;
@@ -36,12 +54,13 @@ server.get('/__e2e/outbox', (req, res) => {
 server.use(
   createApp({
     env,
-    logger: createLogger('warn'),
+    logger,
     mailer,
-    decisionLayer: { breakerStatus: () => 'unconfigured' },
+    decisionLayer,
+    uploads,
     // The suite signs in far more than 10×/min from one IP; the real limit is
     // covered by the integration tests (tests/integration/auth.test.ts).
-    rateLimits: { globalPerMinute: 10_000, loginPerMinute: 10_000 },
+    rateLimits: { globalPerMinute: 10_000, loginPerMinute: 10_000, uploadsPerHour: 10_000 },
   }),
 );
 

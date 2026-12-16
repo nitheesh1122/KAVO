@@ -1,34 +1,54 @@
 import type { ErrorEnvelope } from '@kavo/shared';
-import { rateLimit, type Options } from 'express-rate-limit';
+import { type Options, rateLimit } from 'express-rate-limit';
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
-const rejected: ErrorEnvelope = {
-  error: { code: 'RATE_LIMITED', message: 'Too many requests — wait a minute and try again' },
-};
+function rejected(message: string): ErrorEnvelope {
+  return { error: { code: 'RATE_LIMITED', message } };
+}
 
-function limiter(limit: number, windowMs: number) {
+function limiter(limit: number, windowMs: number, extra: Partial<Options> = {}, message?: string) {
   const options: Partial<Options> = {
     windowMs,
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, res) => {
-      res.status(429).json(rejected);
+      res.status(429).json(rejected(message ?? 'Too many requests — wait a minute and try again'));
     },
+    ...extra,
   };
   return rateLimit(options);
 }
 
 /**
- * Deterministic rate limits (§9.2, Tier A): global 300/min/IP and login
- * 10/min/IP. In-memory store — correct for the single-instance v1 (§10.1).
+ * Deterministic rate limits (§9.2, Tier A): global 300/min/IP, login 10/min/IP
+ * and uploads 10/hour/user. In-memory store — correct for the single-instance
+ * v1 (§10.1).
  */
-export const RATE_LIMITS = { globalPerMinute: 300, loginPerMinute: 10 } as const;
+export const RATE_LIMITS = {
+  globalPerMinute: 300,
+  loginPerMinute: 10,
+  uploadsPerHour: 10,
+} as const;
 
-export type RateLimits = { globalPerMinute: number; loginPerMinute: number };
+export type RateLimits = {
+  globalPerMinute: number;
+  loginPerMinute: number;
+  uploadsPerHour: number;
+};
 
 export const createGlobalLimiter = (perMinute: number = RATE_LIMITS.globalPerMinute) =>
   limiter(perMinute, MINUTE_MS);
 export const createLoginLimiter = (perMinute: number = RATE_LIMITS.loginPerMinute) =>
   limiter(perMinute, MINUTE_MS);
+
+/** Keyed by the authenticated user, so it must run after `requireAuth`. */
+export const createUploadLimiter = (perHour: number = RATE_LIMITS.uploadsPerHour) =>
+  limiter(
+    perHour,
+    HOUR_MS,
+    { keyGenerator: (req) => `user:${req.auth?.userId ?? 'anonymous'}` },
+    'Upload limit reached — try again in an hour',
+  );

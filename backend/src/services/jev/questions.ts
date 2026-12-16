@@ -1,4 +1,4 @@
-import type { Category } from '@kavo/shared';
+import type { Category, MappingField } from '@kavo/shared';
 
 import type { JevQuestion } from './types.js';
 
@@ -6,8 +6,8 @@ import type { JevQuestion } from './types.js';
  * The single catalogue of every Jev question (plan §2, spec §7). Wording lives
  * here and nowhere else; any change to it must bump JEV_QUESTION_SET_VERSION.
  *
- * D2–D4 carry their first drafted wording (spec §14 task 1); evals validate it
- * (§12). D1, D5 and D6 are added with their phases.
+ * D1–D4 carry their first drafted wording (spec §14 task 1); evals validate it
+ * (§12). D5 and D6 are added in Phase D.
  */
 
 export const QUESTION_IDS = {
@@ -96,4 +96,76 @@ export function kindQuestion(): JevQuestion {
       transfer: "Money moved between the user's own accounts, cards or wallets.",
     },
   };
+}
+
+/** Option meaning "no column holds this field" in D1. Parenthesised so no real header collides. */
+export const NO_COLUMN = '(none)';
+
+const D1_FIELD_INSTRUCTIONS: Readonly<Record<MappingField, string>> = {
+  date: 'Which column holds the date each transaction happened? Prefer the transaction date over a value date when both exist.',
+  description: 'Which column holds the transaction description (narration, remarks, particulars)?',
+  amount:
+    'Which single column holds the transaction amount, when the file uses one amount column (signed, or paired with a debit/credit indicator column)? Choose none when the file has separate debit and credit columns.',
+  debit:
+    'Which column holds money going out (withdrawals or debits), when the file has separate debit and credit columns? Choose none when amounts are in a single column.',
+  credit:
+    'Which column holds money coming in (deposits or credits), when the file has separate debit and credit columns? Choose none when amounts are in a single column.',
+  drCr: 'Which column only says whether each row is a debit or a credit (for example DR or CR), used alongside a single amount column? Choose none when there is no such column.',
+  balance:
+    'Which column holds the running account balance after each transaction? Choose none when there is none.',
+};
+
+/**
+ * D1 — column mapping. One Choice per canonical field; the options are the
+ * file's headers plus `(none)`. State: `headers` and masked `sampleRows`.
+ */
+export function mappingQuestions(
+  headers: readonly string[],
+): Record<`map_${MappingField}`, JevQuestion> {
+  const criteria: Record<string, string> = {};
+  for (const header of headers) criteria[header] = `The column headed "${header}".`;
+  criteria[NO_COLUMN] = 'No column in this file holds this.';
+
+  const preamble =
+    'You are mapping the columns of a bank statement exported as CSV by an Indian bank. ' +
+    '`headers` lists the column names; `sampleRows` shows the first rows, with every money ' +
+    'figure replaced by <amount>, contact details by <contact> and empty cells by <empty>. ';
+  const out = {} as Record<`map_${MappingField}`, JevQuestion>;
+  for (const [field, text] of Object.entries(D1_FIELD_INSTRUCTIONS) as [MappingField, string][]) {
+    out[`map_${field}`] = { type: 'choice', instructions: preamble + text, criteria };
+  }
+  return out;
+}
+
+/**
+ * D2–D4 fan-out (plan §2): one call carries the category, merchant and kind
+ * questions for every row of a chunk. Each question names the row it is about;
+ * the rows themselves are in the shared state as `transactions[i]`.
+ */
+export function rowQuestionIds(i: number) {
+  return { category: `category_${i}`, merchant: `merchant_${i}`, kind: `kind_${i}` } as const;
+}
+
+function forRow(i: number, question: JevQuestion): JevQuestion {
+  return {
+    ...question,
+    instructions: `Answer for transactions[${i}] only. ${question.instructions}`,
+  };
+}
+
+export function rowQuestions(
+  count: number,
+  existingMerchantKeys: readonly string[],
+): Record<string, JevQuestion> {
+  const category = categoryQuestion();
+  const merchant = merchantQuestion(existingMerchantKeys);
+  const kind = kindQuestion();
+  const out: Record<string, JevQuestion> = {};
+  for (let i = 0; i < count; i++) {
+    const ids = rowQuestionIds(i);
+    out[ids.category] = forRow(i, category);
+    out[ids.merchant] = forRow(i, merchant);
+    out[ids.kind] = forRow(i, kind);
+  }
+  return out;
 }

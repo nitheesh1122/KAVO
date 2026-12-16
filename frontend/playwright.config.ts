@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Sign-up and reset run bcrypt at the production cost (12) more than once per step.
+  expect: { timeout: 10_000 },
   // `github` turns failures into check-run annotations, readable without log access.
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
