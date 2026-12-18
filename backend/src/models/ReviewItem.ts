@@ -27,7 +27,7 @@ const reviewItemSchema = new Schema(
     reason: { type: String, enum: REVIEW_REASONS, required: true },
     resolution: {
       type: new Schema(
-        { value: String, by: { type: String, enum: ['user'] }, at: Date },
+        { value: String, by: { type: String, enum: ['user', 'jev'] }, at: Date },
         { _id: false },
       ),
       default: null,

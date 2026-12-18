@@ -23,6 +23,7 @@ import { INGEST_LIMITS } from './ingest/limits.js';
 import { ownMerchantKey } from './ingest/merchantKey.js';
 import { normalizeRows } from './ingest/normalize.js';
 import { headerFingerprint, parseStatement } from './ingest/parseCsv.js';
+import { loadCategorizeContext } from './categorizeContext.js';
 import type { DecisionLayer, DecisionStats } from './jev/decisionLayer.js';
 
 export interface UploadedFile {
@@ -237,25 +238,13 @@ export function createUploadService(deps: UploadServiceDeps) {
       batch.counts.duplicates += candidates.length - fresh.length;
 
       // 5. Categorise (D2/D3/D4) with the user's own corrections as examples.
-      const [merchantKeys, corrections] = await Promise.all([
-        Transaction.distinct('merchantKey', { userId: batch.userId }),
-        Transaction.find({ userId: batch.userId, categorySource: 'user' })
-          .sort({ updatedAt: -1 })
-          .limit(3)
-          .select({ description: 1, category: 1 })
-          .lean(),
-      ]);
       const { decisions, stats } = await decisionLayer.categorizeRows(
         fresh.map((r) => ({
           description: r.description,
           structuralKind: r.structuralKind,
           ownMerchantKey: ownMerchantKey(r.description),
         })),
-        {
-          existingMerchantKeys: merchantKeys.slice(0, 20),
-          examples: corrections.map((c) => ({ description: c.description, category: c.category })),
-          hasDebitCreditColumns: Boolean(mapping.debit ?? mapping.credit),
-        },
+        await loadCategorizeContext(batch.userId, Boolean(mapping.debit ?? mapping.credit)),
       );
       addStats(batch, stats);
 

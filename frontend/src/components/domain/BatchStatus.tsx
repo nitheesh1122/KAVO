@@ -86,7 +86,7 @@ export function BatchStatus({ batch, actions }: { batch: UploadBatchView; action
       {decisionStats.degraded ? (
         <Alert tone="warning" title="Sorting is paused for now">
           Automatic categorisation wasn’t available, so new transactions are filed under Other and
-          marked for review. Nothing was lost.
+          marked for review. Nothing was lost — Kavo tries again automatically every 15 minutes.
         </Alert>
       ) : (
         decisionStats.reviewCount > 0 && (

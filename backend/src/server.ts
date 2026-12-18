@@ -2,10 +2,12 @@ import { createApp } from './app.js';
 import { connectDb } from './config/db.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { scheduleRetryJob } from './jobs/retryPending.js';
 import { createUploadQueue, recoverStaleBatches } from './jobs/uploadQueue.js';
 import { createConsoleMailer } from './services/email.js';
 import { loadJevConfig } from './services/jev/config.js';
 import { createDecisionLayer } from './services/jev/decisionLayer.js';
+import { createRetryService } from './services/retryPending.js';
 import { createUploadService } from './services/upload.js';
 
 const env = loadEnv();
@@ -44,3 +46,6 @@ app.listen(env.PORT, () => {
 
 const recovered = await recoverStaleBatches(queue.enqueue);
 if (recovered > 0) logger.info({ recovered }, 'requeued unfinished upload batches');
+
+// §10.1: rows left undecided during an outage are re-asked every 15 minutes.
+scheduleRetryJob(createRetryService({ decisionLayer, logger }), logger);
