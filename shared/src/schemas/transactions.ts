@@ -13,7 +13,11 @@ export const categorySchema = z.enum(CATEGORIES, { error: 'Choose a category fro
 export const isoDaySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date')
-  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)), 'Use a real date');
+  // Round-trip check: JavaScript would otherwise roll 2026-02-30 over to 2 March.
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }, 'Use a real date');
 
 /** `GET /transactions` filters (§6). Every filter also lives in the page URL. */
 export const transactionListQuerySchema = z

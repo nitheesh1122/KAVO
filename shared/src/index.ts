@@ -85,3 +85,16 @@ export type {
   RegisterResponse,
   ResetPasswordRequest,
 } from './types/index.js';
+export {
+  dashboardRangeQuerySchema,
+  insightsQuerySchema,
+  trendQuerySchema,
+} from './schemas/dashboard.js';
+export type {
+  CategoryTotal,
+  DashboardBounds,
+  DashboardRange,
+  DashboardSummary,
+  Insight,
+  TrendPoint,
+} from './schemas/dashboard.js';

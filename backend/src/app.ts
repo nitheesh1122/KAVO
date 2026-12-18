@@ -7,6 +7,7 @@ import { dbState } from './config/db.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthController } from './controllers/auth.js';
+import { createDashboardController } from './controllers/dashboard.js';
 import { createMeController } from './controllers/me.js';
 import {
   createReviewController,
@@ -26,12 +27,14 @@ import {
 } from './middleware/rateLimit.js';
 import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
+import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
 import { reviewRoutes, transactionRoutes } from './routes/transactions.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { createAuthService } from './services/auth.js';
 import type { Mailer } from './services/email.js';
+import { createDashboardService } from './services/dashboard.js';
 import { createMeService } from './services/me.js';
 import { createReviewService } from './services/review.js';
 import { createTransactionService } from './services/transactions.js';
@@ -119,6 +122,11 @@ export function createApp(deps: AppDeps): Express {
   const transactions = createTransactionService({ decisionLayer: deps.decisionLayer, logger });
   api.use('/transactions', transactionRoutes(createTransactionsController(transactions), authn));
   api.use('/review', reviewRoutes(createReviewController(createReviewService()), authn));
+
+  api.use(
+    '/dashboard',
+    dashboardRoutes(createDashboardController(createDashboardService()), authn),
+  );
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

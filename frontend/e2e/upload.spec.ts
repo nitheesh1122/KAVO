@@ -89,7 +89,7 @@ test('uploads page: duplicates skipped, unreadable rows reported, history kept',
   await page.getByRole('button', { name: 'Looks good — go to my dashboard' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Upload a statement' }).click();
+  await page.getByRole('link', { name: 'Uploads' }).first().click();
   await expect(page.getByRole('heading', { name: 'Uploads', level: 1 })).toBeVisible();
 
   // The same statement again: nothing new, every row recognised as a duplicate.

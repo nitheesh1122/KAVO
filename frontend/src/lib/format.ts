@@ -34,3 +34,28 @@ const dateFmt = new Intl.DateTimeFormat('en-IN', {
 export function formatDate(iso: string | Date): string {
   return dateFmt.format(typeof iso === 'string' ? new Date(iso) : iso);
 }
+
+const inrCompact = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** Chart axes: `8500000` → `₹85K`. Unsigned, like `formatInr`. */
+export function formatInrCompact(amountMinor: number): string {
+  return inrCompact.format(Math.abs(amountMinor) / 100);
+}
+
+const monthFmt = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' });
+const monthYearFmt = new Intl.DateTimeFormat('en-IN', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** `(2026, 10)` → `Oct`; with `long`, `October 2026`. */
+export function formatMonth(year: number, month: number, long = false): string {
+  const date = new Date(Date.UTC(year, month - 1, 1));
+  return (long ? monthYearFmt : monthFmt).format(date);
+}
