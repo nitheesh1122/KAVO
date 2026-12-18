@@ -1,6 +1,7 @@
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { UploadHistory } from '../../components/domain/UploadHistory';
+import { buttonClasses } from '../../components/ui/buttonClasses';
 import { Card } from '../../components/ui/Card';
 import { UploadFlow } from '../../features/uploads/UploadFlow';
 
@@ -18,7 +19,15 @@ export function UploadsPage() {
       </p>
 
       <Card className="mt-6">
-        <UploadFlow batchId={batchId} onBatchChange={select} />
+        <UploadFlow
+          batchId={batchId}
+          onBatchChange={select}
+          doneActions={() => (
+            <Link to="/app/transactions" className={buttonClasses('primary')}>
+              View transactions
+            </Link>
+          )}
+        />
       </Card>
 
       <h2 className="mt-10 text-lg font-bold text-kavo-navy">Upload history</h2>

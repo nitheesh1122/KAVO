@@ -23,3 +23,16 @@ export function validateBody(schema: z.ZodType): RequestHandler {
     next();
   };
 }
+
+/** Parses query parameters with a shared schema; failures use the same field format. */
+export function parseQuery<T extends z.ZodType>(schema: T, query: unknown): z.infer<T> {
+  const result = schema.safeParse(query ?? {});
+  if (!result.success) {
+    const fields = result.error.issues.map((issue) => ({
+      path: issue.path.join('.'),
+      message: issue.message,
+    }));
+    throw new AppError('VALIDATION_FAILED', 400, 'Check the filters', { fields });
+  }
+  return result.data;
+}

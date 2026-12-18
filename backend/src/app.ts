@@ -8,6 +8,10 @@ import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthController } from './controllers/auth.js';
 import { createMeController } from './controllers/me.js';
+import {
+  createReviewController,
+  createTransactionsController,
+} from './controllers/transactions.js';
 import { createUploadsController } from './controllers/uploads.js';
 import { requireAuth } from './middleware/authn.js';
 import { CSRF_HEADER } from './middleware/cookies.js';
@@ -24,10 +28,13 @@ import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
+import { reviewRoutes, transactionRoutes } from './routes/transactions.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { createAuthService } from './services/auth.js';
 import type { Mailer } from './services/email.js';
 import { createMeService } from './services/me.js';
+import { createReviewService } from './services/review.js';
+import { createTransactionService } from './services/transactions.js';
 import type { DecisionLayer } from './services/jev/decisionLayer.js';
 import type { UploadService } from './services/upload.js';
 
@@ -35,7 +42,7 @@ export interface AppDeps {
   env: Env;
   logger: Logger;
   mailer: Mailer;
-  decisionLayer: Pick<DecisionLayer, 'breakerStatus'>;
+  decisionLayer: Pick<DecisionLayer, 'breakerStatus' | 'categorizeRows'>;
   /** Built by the caller with its job queue (see server.ts), so tests can drain it. */
   uploads: UploadService;
   /**
@@ -108,6 +115,10 @@ export function createApp(deps: AppDeps): Express {
       env.UPLOAD_MAX_MB * 1024 * 1024,
     ),
   );
+
+  const transactions = createTransactionService({ decisionLayer: deps.decisionLayer, logger });
+  api.use('/transactions', transactionRoutes(createTransactionsController(transactions), authn));
+  api.use('/review', reviewRoutes(createReviewController(createReviewService()), authn));
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);

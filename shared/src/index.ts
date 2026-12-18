@@ -21,7 +21,29 @@ export {
   userPrefsSchema,
 } from './schemas/auth.js';
 export { errorEnvelopeSchema, successEnvelopeSchema } from './schemas/envelope.js';
-export { amountMinorSchema } from './schemas/money.js';
+export { amountMinorSchema, paiseToRupeesText, rupeesTextToPaise } from './schemas/money.js';
+export {
+  CATEGORY_SOURCES,
+  categorySchema,
+  isoDaySchema,
+  resolveReviewRequestSchema,
+  reviewListQuerySchema,
+  TRANSACTION_KINDS,
+  transactionListQuerySchema,
+  updateTransactionRequestSchema,
+} from './schemas/transactions.js';
+export type {
+  ApplySimilarResult,
+  CategorySource,
+  ResolveReviewRequest,
+  ReviewItemView,
+  ReviewSummary,
+  TransactionKind,
+  TransactionListMeta,
+  TransactionListQuery,
+  TransactionView,
+  UpdateTransactionRequest,
+} from './schemas/transactions.js';
 export {
   columnMappingSchema,
   DATE_ORDERS,

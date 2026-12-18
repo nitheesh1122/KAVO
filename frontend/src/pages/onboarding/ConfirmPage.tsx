@@ -2,6 +2,7 @@ import type { BatchRowView } from '@kavo/shared';
 import { CircleHelp, Sparkles, UserRound } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router';
 
+import { CategorySelect } from '../../components/domain/CategorySelect';
 import { OnboardingLayout } from '../../components/domain/OnboardingLayout';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
@@ -10,6 +11,7 @@ import { CurrencyText } from '../../components/ui/CurrencyText';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useCompleteOnboarding } from '../../features/account/api';
 import { useSession } from '../../features/auth/sessionContext';
+import { useUpdateTransaction } from '../../features/transactions/api';
 import { useBatch, useBatchRows } from '../../features/uploads/api';
 import { formatDate } from '../../lib/format';
 
@@ -37,6 +39,26 @@ function SourceNote({ row }: { row: BatchRowView }) {
     <span className="inline-flex items-center gap-1">
       <CircleHelp aria-hidden="true" className="h-3.5 w-3.5" />
       Not sorted yet
+    </span>
+  );
+}
+
+/** Inline fix (§8.2 "each fixable inline"): the user's choice wins permanently. */
+function RowCategory({ row }: { row: BatchRowView }) {
+  const update = useUpdateTransaction();
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <CategorySelect
+        label={`Category for ${row.description}`}
+        value={row.category}
+        disabled={update.isPending}
+        onChange={(category) => update.mutate({ id: row.id, body: { category } })}
+      />
+      {update.isError && (
+        <span role="alert" className="font-semibold text-kavo-coral-ink">
+          {update.error.message}
+        </span>
+      )}
     </span>
   );
 }
@@ -115,7 +137,7 @@ export function OnboardingConfirmPage() {
                   </p>
                   <p className="mt-0.5 text-sm text-kavo-gray">{formatDate(row.date)}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-kavo-gray">
-                    <Badge tone="navy">{row.category}</Badge>
+                    <RowCategory row={row} />
                     {row.reviewStatus === 'pending' && <Badge tone="warning">Needs review</Badge>}
                     <SourceNote row={row} />
                   </div>
@@ -133,8 +155,8 @@ export function OnboardingConfirmPage() {
 
       <div className="mt-6">
         <Alert tone="info">
-          Soon you’ll be able to change any category from your transactions list. Rows marked “Needs
-          review” stay flagged until you check them.
+          Change any category that looks wrong — you can do the same later from Transactions. Rows
+          marked “Needs review” stay flagged until you check them.
         </Alert>
       </div>
 

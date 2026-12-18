@@ -7,6 +7,7 @@ import { RequireOnboarded, RequireOnboarding, RequireSignedOut } from '../featur
 import { SessionProvider } from '../features/auth/session';
 import { DashboardPage } from '../pages/app/DashboardPage';
 import { PrivacyPage } from '../pages/app/PrivacyPage';
+import { TransactionsPage } from '../pages/app/TransactionsPage';
 import { UploadsPage } from '../pages/app/UploadsPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -25,7 +26,7 @@ const UiGalleryPage = import.meta.env.DEV
 
 /**
  * Route map (§8.1). Zones are filled in phase by phase: marketing, auth, the
- * onboarding steps and the app shell with dashboard, uploads and privacy so far.
+ * onboarding steps and the app shell with dashboard, transactions, uploads and privacy so far.
  */
 export const routes: RouteObject[] = [
   {
@@ -66,6 +67,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate to="/app/dashboard" replace /> },
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'transactions', element: <TransactionsPage /> },
               { path: 'uploads', element: <UploadsPage /> },
               { path: 'privacy', element: <PrivacyPage /> },
             ],

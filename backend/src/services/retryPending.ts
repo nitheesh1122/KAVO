@@ -5,6 +5,7 @@ import { ReviewItem } from '../models/ReviewItem.js';
 import { Transaction } from '../models/Transaction.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { loadCategorizeContext } from './categorizeContext.js';
+import { applyJevCategory } from './categoryUpdates.js';
 import type { DecisionLayer } from './jev/decisionLayer.js';
 
 export interface RetryResult {
@@ -103,52 +104,17 @@ export function createRetryService(deps: {
         await loadCategorizeContext(first.userId, Boolean(mapping.debit ?? mapping.credit)),
       );
 
-      const now = new Date();
       for (const [i, row] of group.entries()) {
         const decision = decisions[i];
         if (!decision || decision.category.review === 'JEV_UNAVAILABLE') {
           result.stillPending += 1;
           continue;
         }
-        const { category } = decision;
-        const updated = await Transaction.updateOne(
-          { _id: row._id, ...UNDECIDED },
-          {
-            $set: {
-              category: category.category,
-              categorySource: 'jev',
-              categoryConfidence: category.confidence,
-              kind: decision.kind,
-              merchantKey: decision.merchantKey,
-              reviewStatus: category.review ? 'pending' : 'none',
-            },
-          },
-        );
-        if (updated.modifiedCount === 0) continue; // the user got there first
-        result.decided += 1;
-
-        const open = {
-          transactionId: row._id,
-          status: 'pending',
-          reason: 'JEV_UNAVAILABLE',
-        } as const;
-        if (category.review) {
-          await ReviewItem.updateMany(open, {
-            $set: {
-              reason: category.review,
-              confidence: category.confidence,
-              candidates: category.candidates,
-            },
-          });
-        } else {
-          await ReviewItem.updateMany(open, {
-            $set: {
-              status: 'resolved',
-              confidence: category.confidence,
-              resolution: { value: category.category, by: 'jev', at: now },
-            },
-          });
-        }
+        const landed = await applyJevCategory(row, decision.category, UNDECIDED, {
+          kind: decision.kind,
+          merchantKey: decision.merchantKey,
+        });
+        if (landed) result.decided += 1; // otherwise the user got there first
       }
       await refreshBatch(new Types.ObjectId(batchKey), stats.calls, stats.cacheHits, stats.costUsd);
     }
