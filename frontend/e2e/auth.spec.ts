@@ -82,6 +82,9 @@ test('password reset via emailed link', async ({ page, request }) => {
   await signOut(page);
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page also has an "Email" field: wait for the new page before typing,
+  // or a slow runner fills the old field and submits an empty form.
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   const sent = page.waitForResponse((res) => res.url().endsWith('/auth/forgot-password'));
   await page.getByRole('button', { name: 'Send reset link' }).click();
