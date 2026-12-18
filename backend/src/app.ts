@@ -7,6 +7,7 @@ import { dbState } from './config/db.js';
 import type { Env } from './config/env.js';
 import type { Logger } from './config/logger.js';
 import { createAuthController } from './controllers/auth.js';
+import { createBudgetsController, createRemindersController } from './controllers/budgets.js';
 import { createDashboardController } from './controllers/dashboard.js';
 import { createMeController } from './controllers/me.js';
 import {
@@ -27,6 +28,7 @@ import {
 } from './middleware/rateLimit.js';
 import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
+import { budgetRoutes, reminderRoutes } from './routes/budgets.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
@@ -34,8 +36,10 @@ import { reviewRoutes, transactionRoutes } from './routes/transactions.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { createAuthService } from './services/auth.js';
 import type { Mailer } from './services/email.js';
+import { createBudgetService } from './services/budgets.js';
 import { createDashboardService } from './services/dashboard.js';
 import { createMeService } from './services/me.js';
+import { createReminderService } from './services/reminders.js';
 import { createReviewService } from './services/review.js';
 import { createTransactionService } from './services/transactions.js';
 import type { DecisionLayer } from './services/jev/decisionLayer.js';
@@ -45,7 +49,10 @@ export interface AppDeps {
   env: Env;
   logger: Logger;
   mailer: Mailer;
-  decisionLayer: Pick<DecisionLayer, 'breakerStatus' | 'categorizeRows'>;
+  decisionLayer: Pick<
+    DecisionLayer,
+    'breakerStatus' | 'categorizeRows' | 'scoreBudgets' | 'surfaceReminders'
+  >;
   /** Built by the caller with its job queue (see server.ts), so tests can drain it. */
   uploads: UploadService;
   /**
@@ -126,6 +133,21 @@ export function createApp(deps: AppDeps): Express {
   api.use(
     '/dashboard',
     dashboardRoutes(createDashboardController(createDashboardService()), authn),
+  );
+
+  api.use(
+    '/budgets',
+    budgetRoutes(
+      createBudgetsController(createBudgetService({ decisionLayer: deps.decisionLayer })),
+      authn,
+    ),
+  );
+  api.use(
+    '/reminders',
+    reminderRoutes(
+      createRemindersController(createReminderService({ decisionLayer: deps.decisionLayer })),
+      authn,
+    ),
   );
 
   app.use('/api/v1', api);

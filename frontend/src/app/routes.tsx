@@ -6,7 +6,9 @@ import { ToastProvider } from '../components/ui/Toast';
 import { RequireOnboarded, RequireOnboarding, RequireSignedOut } from '../features/auth/guards';
 import { SessionProvider } from '../features/auth/session';
 import { DashboardPage } from '../pages/app/DashboardPage';
+import { BudgetsPage } from '../pages/app/BudgetsPage';
 import { PrivacyPage } from '../pages/app/PrivacyPage';
+import { RemindersPage } from '../pages/app/RemindersPage';
 import { TransactionsPage } from '../pages/app/TransactionsPage';
 import { UploadsPage } from '../pages/app/UploadsPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
@@ -26,7 +28,7 @@ const UiGalleryPage = import.meta.env.DEV
 
 /**
  * Route map (§8.1). Zones are filled in phase by phase: marketing, auth, the
- * onboarding steps and the app shell with dashboard, transactions, uploads and privacy so far.
+ * onboarding steps and the app shell with dashboard, transactions, uploads, budgets, reminders and privacy.
  */
 export const routes: RouteObject[] = [
   {
@@ -69,6 +71,8 @@ export const routes: RouteObject[] = [
               { path: 'dashboard', element: <DashboardPage /> },
               { path: 'transactions', element: <TransactionsPage /> },
               { path: 'uploads', element: <UploadsPage /> },
+              { path: 'budgets', element: <BudgetsPage /> },
+              { path: 'reminders', element: <RemindersPage /> },
               { path: 'privacy', element: <PrivacyPage /> },
             ],
           },

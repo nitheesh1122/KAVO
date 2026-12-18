@@ -169,3 +169,91 @@ export function rowQuestions(
   }
   return out;
 }
+
+// ---- Phase D ---------------------------------------------------------------
+
+/**
+ * D5 — budget severity (plan §2). One Score and one Noul per budget, all in a
+ * single call. State `budgets[i]` holds only ratios and day counts as text —
+ * never amounts (decision 14).
+ */
+export const SEVERITY_CRITERIA = [
+  'on_track: spending is comfortably within the limit for this point in the month.',
+  'watch: spending is running a little ahead of the month; worth keeping an eye on.',
+  'close: the limit is nearly used up, or will be well before the month ends.',
+  'over: the limit has already been exceeded.',
+] as const;
+
+export function budgetQuestionIds(i: number) {
+  return { severity: `severity_${i}`, willExceed: `will_exceed_${i}` } as const;
+}
+
+export function budgetQuestions(count: number): Record<string, JevQuestion> {
+  const out: Record<string, JevQuestion> = {};
+  for (let i = 0; i < count; i++) {
+    const ids = budgetQuestionIds(i);
+    out[ids.severity] = {
+      type: 'score',
+      instructions:
+        `Answer for budgets[${i}] only. Rate how this monthly category budget is going. ` +
+        'Weigh the share of the limit already used against how much of the month has passed, ' +
+        'the current pace, and how the previous months ended. Spending well ahead of the ' +
+        'calendar is more worrying than the same share late in the month.',
+      criteria: [...SEVERITY_CRITERIA],
+    };
+    out[ids.willExceed] = {
+      type: 'noul',
+      instructions:
+        `Answer for budgets[${i}] only. Will spending in this category go past the monthly ` +
+        'limit before the month ends, judging from the share used so far, the days left, the ' +
+        'pace and the previous months?',
+      criteria: {
+        true: 'The limit is likely to be exceeded this month (or already has been).',
+        false: 'Spending is likely to stay within the limit this month.',
+      },
+    };
+  }
+  return out;
+}
+
+/**
+ * D6 — reminder surfacing (plan §2). Per flagged bill: a Noul "surface it now?"
+ * and a priority Score. State `reminders[i]` holds days to the due date, whether
+ * a payment has already posted this cycle and past timing — no amounts.
+ */
+export const PRIORITY_CRITERIA = [
+  'low: nothing needs doing yet.',
+  'medium: worth a look soon.',
+  'high: needs attention now, or a payment may be missed.',
+] as const;
+
+export function reminderQuestionIds(i: number) {
+  return { dueSoon: `due_soon_${i}`, priority: `priority_${i}` } as const;
+}
+
+export function reminderQuestions(count: number): Record<string, JevQuestion> {
+  const out: Record<string, JevQuestion> = {};
+  for (let i = 0; i < count; i++) {
+    const ids = reminderQuestionIds(i);
+    out[ids.dueSoon] = {
+      type: 'noul',
+      instructions:
+        `Answer for reminders[${i}] only. This is a monthly bill the user asked to be ` +
+        'reminded about. Should it be shown to them now as due soon? Consider how close the ' +
+        'due date is, whether this cycle has already been paid, and how punctually it was ' +
+        'paid before. An already-paid bill normally does not need surfacing.',
+      criteria: {
+        true: 'Show it now: the bill is coming up and still needs paying.',
+        false: 'Not now: it is far off, or this cycle is already paid.',
+      },
+    };
+    out[ids.priority] = {
+      type: 'score',
+      instructions:
+        `Answer for reminders[${i}] only. How urgent is this bill right now, from the days ` +
+        'left before it is due, whether it is already paid this cycle and past timing?',
+      criteria: [...PRIORITY_CRITERIA],
+    };
+  }
+  return out;
+}

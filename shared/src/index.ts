@@ -99,3 +99,21 @@ export type {
   Insight,
   TrendPoint,
 } from './schemas/dashboard.js';
+export {
+  BUDGET_CATEGORIES,
+  budgetStatusQuerySchema,
+  createBudgetRequestSchema,
+  SEVERITY_LABELS,
+  updateBudgetRequestSchema,
+} from './schemas/budgets.js';
+export type {
+  BudgetSeverity,
+  BudgetStatus,
+  BudgetStatusResponse,
+  BudgetView,
+  CreateBudgetRequest,
+  SeverityLabel,
+  UpdateBudgetRequest,
+} from './schemas/budgets.js';
+export { REMINDER_PRIORITIES } from './schemas/reminders.js';
+export type { ReminderPriority, RemindersResponse, ReminderView } from './schemas/reminders.js';

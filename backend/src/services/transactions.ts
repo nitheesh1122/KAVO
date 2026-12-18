@@ -44,6 +44,8 @@ interface LeanTxn {
   categorySource: TransactionView['categorySource'];
   categoryConfidence?: number | null;
   reviewStatus: TransactionView['reviewStatus'];
+  isRecurringFlag?: boolean;
+  recurringDueDate?: Date | null;
 }
 
 interface LeanReview {
@@ -67,6 +69,8 @@ function toView(t: LeanTxn, review?: LeanReview): TransactionView {
     categorySource: t.categorySource,
     categoryConfidence: t.categoryConfidence ?? null,
     reviewStatus: t.reviewStatus,
+    isRecurringFlag: t.isRecurringFlag ?? false,
+    recurringDueDate: t.recurringDueDate?.toISOString() ?? null,
     review:
       t.reviewStatus === 'pending' && review
         ? {
@@ -179,6 +183,20 @@ export function createTransactionService(deps: {
         // The sign is the structural direction (§5); a transfer stays a transfer.
         txn.amountMinor = patch.amountMinor;
         if (txn.kind !== 'transfer') txn.kind = patch.amountMinor > 0 ? 'income' : 'expense';
+      }
+      // Reminder fields (Phase D): flagging needs a due date (checked by the schema);
+      // unflagging clears it.
+      if (patch.isRecurringFlag !== undefined) txn.isRecurringFlag = patch.isRecurringFlag;
+      if (patch.recurringDueDate !== undefined) {
+        txn.recurringDueDate = patch.recurringDueDate
+          ? new Date(`${patch.recurringDueDate}T00:00:00.000Z`)
+          : null;
+      }
+      if (patch.isRecurringFlag === false) txn.recurringDueDate = null;
+      if (txn.isRecurringFlag && !txn.recurringDueDate) {
+        throw new AppError('VALIDATION_FAILED', 400, 'Choose the date this bill is next due', {
+          fields: [{ path: 'recurringDueDate', message: 'Choose the date this bill is next due' }],
+        });
       }
       if (patch.category !== undefined) {
         await setUserCategory(txn, patch.category);

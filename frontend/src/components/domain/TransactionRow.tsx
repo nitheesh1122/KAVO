@@ -1,5 +1,5 @@
 import type { Category, TransactionView } from '@kavo/shared';
-import { Check, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
+import { BellRing, Check, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -13,9 +13,10 @@ import { Button } from '../ui/Button';
 import { CurrencyText } from '../ui/CurrencyText';
 import { CategoryBadge } from './CategoryBadge';
 import { CategorySelect } from './CategorySelect';
+import { ReminderDialog } from './ReminderDialog';
 import { DeleteTransactionDialog, EditAmountDialog } from './TransactionDialogs';
 
-type Dialog = 'amount' | 'delete' | null;
+type Dialog = 'amount' | 'delete' | 'reminder' | null;
 
 /**
  * One transaction (§8.2): date · description · category badge with source and
@@ -66,6 +67,11 @@ export function TransactionRow({
               </Badge>
             )}
             {txn.kind === 'transfer' && <Badge tone="info">Transfer</Badge>}
+            {txn.isRecurringFlag && txn.recurringDueDate && (
+              <Badge tone="info" icon={<BellRing aria-hidden="true" className="h-3.5 w-3.5" />}>
+                Monthly bill
+              </Badge>
+            )}
           </div>
         </div>
         <CurrencyText amountMinor={txn.amountMinor} hidden={hideAmounts} className="shrink-0" />
@@ -111,6 +117,10 @@ export function TransactionRow({
           <Pencil aria-hidden="true" className="h-4 w-4" />
           Edit amount
         </Button>
+        <Button variant="ghost" className="h-9 px-3" onClick={() => setDialog('reminder')}>
+          <BellRing aria-hidden="true" className="h-4 w-4" />
+          {txn.isRecurringFlag ? 'Edit reminder' : 'Remind me'}
+        </Button>
         <Button
           variant="ghost"
           className="h-9 px-3 text-kavo-coral-ink"
@@ -129,6 +139,7 @@ export function TransactionRow({
 
       {dialog === 'amount' && <EditAmountDialog txn={txn} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && <DeleteTransactionDialog txn={txn} onClose={() => setDialog(null)} />}
+      {dialog === 'reminder' && <ReminderDialog txn={txn} onClose={() => setDialog(null)} />}
     </li>
   );
 }

@@ -22,6 +22,17 @@ export const ALLOWED_STATE_KEYS: ReadonlySet<string> = new Set([
   // D1 column mapping: header names + sample rows masked by `maskSampleCell` (A8).
   'headers',
   'sampleRows',
+  // D5 budget severity: category + ratios and day counts as text — never amounts.
+  'budgets',
+  'used',
+  'monthProgress',
+  'pace',
+  'previousMonths',
+  // D6 reminders: description + day counts and paid/unpaid facts — never amounts.
+  'reminders',
+  'dueIn',
+  'paidThisCycle',
+  'pastTiming',
 ]);
 
 const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/;

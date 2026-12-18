@@ -49,8 +49,15 @@ export const updateTransactionRequestSchema = z
       .int('Enter a whole number of paise')
       .refine((n) => n !== 0 && Number.isSafeInteger(n), 'Enter an amount other than zero')
       .optional(),
+    /** Monthly bill reminder (Phase D): flag on with a due date, or off. */
+    isRecurringFlag: z.boolean().optional(),
+    recurringDueDate: isoDaySchema.nullable().optional(),
   })
-  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to update' });
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to update' })
+  .refine((b) => b.isRecurringFlag !== true || typeof b.recurringDueDate === 'string', {
+    path: ['recurringDueDate'],
+    message: 'Choose the date this bill is next due',
+  });
 export type UpdateTransactionRequest = z.infer<typeof updateTransactionRequestSchema>;
 
 export interface ReviewSummary {
@@ -74,6 +81,9 @@ export interface TransactionView {
   reviewStatus: 'none' | 'pending' | 'resolved';
   /** The open review item, when `reviewStatus` is `pending`. */
   review: ReviewSummary | null;
+  isRecurringFlag: boolean;
+  /** Next due date (UTC midnight ISO) of a flagged monthly bill. */
+  recurringDueDate: string | null;
 }
 
 export interface TransactionListMeta {

@@ -1,0 +1,482 @@
+[
+  {
+    "id": "d5-u10",
+    "group": "day-5",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 5,
+      "daysInMonth": 31,
+      "pacePct": 62,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d5-u40",
+    "group": "day-5",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 5,
+      "daysInMonth": 31,
+      "pacePct": 248,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d5-u70",
+    "group": "day-5",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 5,
+      "daysInMonth": 31,
+      "pacePct": 434,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d5-u95",
+    "group": "day-5",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 5,
+      "daysInMonth": 31,
+      "pacePct": 589,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d5-u120",
+    "group": "day-5",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 5,
+      "daysInMonth": 31,
+      "pacePct": 744,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d10-u10",
+    "group": "day-10",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 10,
+      "daysInMonth": 31,
+      "pacePct": 31,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d10-u40",
+    "group": "day-10",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 10,
+      "daysInMonth": 31,
+      "pacePct": 124,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d10-u70",
+    "group": "day-10",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 10,
+      "daysInMonth": 31,
+      "pacePct": 217,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d10-u95",
+    "group": "day-10",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 10,
+      "daysInMonth": 31,
+      "pacePct": 295,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d10-u120",
+    "group": "day-10",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 10,
+      "daysInMonth": 31,
+      "pacePct": 372,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d15-u10",
+    "group": "day-15",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 15,
+      "daysInMonth": 31,
+      "pacePct": 21,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d15-u40",
+    "group": "day-15",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 15,
+      "daysInMonth": 31,
+      "pacePct": 83,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d15-u70",
+    "group": "day-15",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 15,
+      "daysInMonth": 31,
+      "pacePct": 145,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d15-u95",
+    "group": "day-15",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 15,
+      "daysInMonth": 31,
+      "pacePct": 196,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d15-u120",
+    "group": "day-15",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 15,
+      "daysInMonth": 31,
+      "pacePct": 248,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d20-u10",
+    "group": "day-20",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 20,
+      "daysInMonth": 31,
+      "pacePct": 16,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d20-u40",
+    "group": "day-20",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 20,
+      "daysInMonth": 31,
+      "pacePct": 62,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d20-u70",
+    "group": "day-20",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 20,
+      "daysInMonth": 31,
+      "pacePct": 109,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "watch",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d20-u95",
+    "group": "day-20",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 20,
+      "daysInMonth": 31,
+      "pacePct": 147,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d20-u120",
+    "group": "day-20",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 20,
+      "daysInMonth": 31,
+      "pacePct": 186,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d25-u10",
+    "group": "day-25",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 25,
+      "daysInMonth": 31,
+      "pacePct": 12,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d25-u40",
+    "group": "day-25",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 25,
+      "daysInMonth": 31,
+      "pacePct": 50,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d25-u70",
+    "group": "day-25",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 25,
+      "daysInMonth": 31,
+      "pacePct": 87,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d25-u95",
+    "group": "day-25",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 25,
+      "daysInMonth": 31,
+      "pacePct": 118,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d25-u120",
+    "group": "day-25",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 25,
+      "daysInMonth": 31,
+      "pacePct": 149,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  },
+  {
+    "id": "d31-u10",
+    "group": "day-31",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 10,
+      "daysElapsed": 31,
+      "daysInMonth": 31,
+      "pacePct": 10,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d31-u40",
+    "group": "day-31",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 40,
+      "daysElapsed": 31,
+      "daysInMonth": 31,
+      "pacePct": 40,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d31-u70",
+    "group": "day-31",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 70,
+      "daysElapsed": 31,
+      "daysInMonth": 31,
+      "pacePct": 70,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "on_track",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d31-u95",
+    "group": "day-31",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 95,
+      "daysElapsed": 31,
+      "daysInMonth": 31,
+      "pacePct": 95,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "close",
+      "willExceed": false
+    }
+  },
+  {
+    "id": "d31-u120",
+    "group": "day-31",
+    "input": {
+      "category": "Food & Dining",
+      "usedPct": 120,
+      "daysElapsed": 31,
+      "daysInMonth": 31,
+      "pacePct": 120,
+      "previousPcts": [80, 75, 90]
+    },
+    "expected": {
+      "label": "over",
+      "willExceed": true
+    }
+  }
+]

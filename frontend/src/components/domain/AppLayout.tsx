@@ -1,13 +1,15 @@
 import {
   ArrowLeftRight,
+  BellRing,
   FileUp,
   LayoutDashboard,
   LogOut,
   type LucideIcon,
+  PiggyBank,
   ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
 
 import { useSession } from '../../features/auth/sessionContext';
 import { cn } from '../../lib/cn';
@@ -19,14 +21,18 @@ interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Shown in the phone tab bar (at most five); the rest live in the top bar. */
+  mobile: boolean;
 }
 
 /** Entries are added with the phase that builds each screen (§8.1, §11). */
 const NAV: NavItem[] = [
-  { to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/app/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/app/uploads', label: 'Uploads', icon: FileUp },
-  { to: '/app/privacy', label: 'Privacy', icon: ShieldCheck },
+  { to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
+  { to: '/app/transactions', label: 'Transactions', icon: ArrowLeftRight, mobile: true },
+  { to: '/app/budgets', label: 'Budgets', icon: PiggyBank, mobile: true },
+  { to: '/app/reminders', label: 'Reminders', icon: BellRing, mobile: true },
+  { to: '/app/uploads', label: 'Uploads', icon: FileUp, mobile: true },
+  { to: '/app/privacy', label: 'Privacy', icon: ShieldCheck, mobile: false },
 ];
 
 /**
@@ -89,9 +95,18 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-kavo-border bg-white/90 px-4 py-3 backdrop-blur md:hidden">
           <Logo />
-          <Button variant="secondary" loading={signingOut} onClick={onSignOut}>
-            Sign out
-          </Button>
+          <div className="flex items-center gap-1">
+            <Link
+              to="/app/privacy"
+              aria-label="Privacy"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-kavo-navy hover:bg-kavo-bg"
+            >
+              <ShieldCheck aria-hidden="true" className="h-5 w-5" />
+            </Link>
+            <Button variant="secondary" loading={signingOut} onClick={onSignOut}>
+              Sign out
+            </Button>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-10 md:pt-10">
@@ -102,13 +117,13 @@ export function AppLayout() {
           aria-label="Main (mobile)"
           className="fixed inset-x-0 bottom-0 z-30 flex border-t border-kavo-border bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {NAV.filter((item) => item.mobile).map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-sm font-semibold',
+                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-[12px] font-semibold leading-4',
                   isActive ? 'text-kavo-emerald-ink' : 'text-kavo-gray',
                 )
               }

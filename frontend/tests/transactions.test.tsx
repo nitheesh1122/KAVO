@@ -23,6 +23,8 @@ function txn(overrides: Partial<TransactionView> = {}): TransactionView {
     categorySource: 'import',
     categoryConfidence: null,
     reviewStatus: 'pending',
+    isRecurringFlag: false,
+    recurringDueDate: null,
     review: {
       id: 'r1',
       reason: 'LOW_CONFIDENCE',

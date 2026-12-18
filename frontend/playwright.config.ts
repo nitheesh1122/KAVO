@@ -8,6 +8,9 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // The test API hashes passwords with bcryptjs (cost 12) on Node's single thread:
+  // many workers signing up at once queue behind each other and time out locally.
+  ...(process.env.CI ? {} : { workers: 4 }),
   // Sign-up and reset run bcrypt at the production cost (12) more than once per step.
   expect: { timeout: 10_000 },
   // `github` turns failures into check-run annotations, readable without log access.

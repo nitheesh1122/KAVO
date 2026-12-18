@@ -5,6 +5,7 @@ import { createJevClient } from '../../src/services/jev/client.js';
 import type { JevConfig } from '../../src/services/jev/config.js';
 import { createDecisionLayer } from '../../src/services/jev/decisionLayer.js';
 import type { Telemetry } from '../../src/services/jev/telemetry.js';
+import { PRIORITY_CRITERIA, SEVERITY_CRITERIA } from '../../src/services/jev/questions.js';
 import type { JevAnswers } from '../../src/services/jev/types.js';
 
 export const CONFIGURED: JevConfig = {
@@ -101,6 +102,8 @@ export function buildLayer(replies: Parameters<typeof fakeFetch>[0] = []) {
 export interface ScriptedJevOptions {
   /** Header list (joined by `|`) → the correct mapping D1 should answer with. */
   mappings: Map<string, Record<string, string>>;
+  /** D5 confidence for every severity answer (default 0.9 → a fresh label). */
+  severityConfidence?: number;
   /** D1 confidence for every field (default 0.95 → auto). */
   mappingConfidence?: number;
 }
@@ -136,7 +139,47 @@ export function scriptedJev(options: ScriptedJevOptions) {
     const mapping = headers ? options.mappings.get(headers) : undefined;
     const rows = (body.state.transactions as { description: string; kindLabel: string }[]) ?? [];
 
+    // Phase D (test-only stand-ins for Jev's judgment, read from the text state).
+    const budgets =
+      (body.state.budgets as { used: string; monthProgress: string; pace: string }[]) ?? [];
+    const reminders = (body.state.reminders as { dueIn: string; paidThisCycle: string }[]) ?? [];
+    const firstNumber = (text: string | undefined) => Number(/\d+/.exec(text ?? '')?.[0] ?? 0);
+    const score = (criteria: readonly string[], level: number, confidence: number) => ({
+      type: 'score' as const,
+      score: level,
+      confidence,
+      probabilities: { [criteria[level] ?? '']: confidence },
+    });
+    const daysUntil = (dueIn: string) =>
+      dueIn === 'due today' ? 0 : dueIn === 'due tomorrow' ? 1 : firstNumber(dueIn);
+
     for (const id of Object.keys(body.questions)) {
+      const phaseD = /^(severity|will_exceed|due_soon|priority)_(\d+)$/.exec(id);
+      if (phaseD) {
+        const [, q, n] = phaseD;
+        const i = Number(n);
+        if (q === 'severity') {
+          const b = budgets[i];
+          const used = firstNumber(b?.used);
+          const [elapsed = 0, total = 1] = (b?.monthProgress.match(/\d+/g) ?? []).map(Number);
+          const expected = (elapsed / total) * 100;
+          const level = used >= 100 ? 3 : used >= 85 ? 2 : used > expected + 10 ? 1 : 0;
+          answers[id] = score(SEVERITY_CRITERIA, level, options.severityConfidence ?? 0.9);
+        } else if (q === 'will_exceed') {
+          answers[id] = { type: 'noul', noul: firstNumber(budgets[i]?.pace) > 100 ? 0.9 : 0.1 };
+        } else {
+          const r = reminders[i];
+          const days = daysUntil(r?.dueIn ?? '');
+          const paid = r?.paidThisCycle.startsWith('a payment') ?? false;
+          if (q === 'due_soon') {
+            answers[id] = { type: 'noul', noul: !paid && days <= 7 ? 0.9 : 0.2 };
+          } else {
+            const level = paid || days > 7 ? 0 : days <= 3 ? 2 : 1;
+            answers[id] = score(PRIORITY_CRITERIA, level, 0.9);
+          }
+        }
+        continue;
+      }
       const [kind, suffix] = id.split(/_(.+)/) as [string, string];
       if (kind === 'map') {
         answers[id] = choice(mapping?.[suffix] ?? '(none)', options.mappingConfidence ?? 0.95);

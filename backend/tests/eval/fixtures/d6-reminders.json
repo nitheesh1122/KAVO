@@ -1,0 +1,262 @@
+[
+  {
+    "id": "due0-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 0,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due0-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 0,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due1-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 1,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due1-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 1,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due2-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 2,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due2-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 2,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due3-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 3,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due3-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 3,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due5-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 5,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due5-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 5,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due7-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 7,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": true
+    }
+  },
+  {
+    "id": "due7-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 7,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due10-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 10,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due10-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 10,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due15-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 15,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due15-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 15,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due20-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 20,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due20-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 20,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due25-unpaid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 25,
+      "paidThisCycle": false,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  },
+  {
+    "id": "due25-paid",
+    "input": {
+      "description": "NEFT/LANDLORD/RENT",
+      "category": "Rent & Housing",
+      "daysUntilDue": 25,
+      "paidThisCycle": true,
+      "pastOffsets": [0, -2, 1]
+    },
+    "expected": {
+      "surfaced": false
+    }
+  }
+]

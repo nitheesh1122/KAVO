@@ -156,3 +156,76 @@ export function mappingBand(confidences: readonly number[]): MappingBand {
       ? 'auto_with_review'
       : 'needs_confirmation';
 }
+
+// ---- Phase D: D5 severity and D6 reminders ---------------------------------
+
+/**
+ * A Score answer's level as an index into its criteria. The probabilities are
+ * keyed by criterion; when they are, the most likely criterion wins. Otherwise
+ * the score is read as a 0-based index. Anything else is no answer.
+ */
+export function scoreLevel(
+  answer: JevAnswer | undefined,
+  criteria: readonly string[],
+): number | null {
+  if (answer?.type !== 'score') return null;
+  const keyed = criteria
+    .map((c, i) => ({ i, p: answer.probabilities[c] }))
+    .filter((x): x is { i: number; p: number } => typeof x.p === 'number');
+  if (keyed.length > 0) {
+    return keyed.reduce((best, x) => (x.p > best.p ? x : best)).i;
+  }
+  const index = Math.round(answer.score);
+  return Number.isInteger(index) && index >= 0 && index < criteria.length ? index : null;
+}
+
+/** Noul probability at which "will exceed" / "due soon" is asserted. */
+export const NOUL_ASSERT = { willExceed: 0.6, dueSoon: CUTOFF_DECISIONS.D6 } as const;
+
+export interface SeverityAction<L extends string> {
+  label: L;
+  willExceed: boolean;
+  confidence: number;
+}
+
+/**
+ * D5: a fresh label only at confidence ≥0.6; below that (or with no answer)
+ * the caller keeps the last label and marks it stale. Never computed locally.
+ */
+export function applySeverity<L extends string>(
+  severity: JevAnswer | undefined,
+  willExceed: JevAnswer | undefined,
+  labels: readonly L[],
+  criteria: readonly string[],
+): SeverityAction<L> | null {
+  const level = scoreLevel(severity, criteria);
+  if (severity?.type !== 'score' || level === null) return null;
+  if (!meetsCutoff('D5', severity.confidence)) return null;
+  const label = labels[level];
+  if (label === undefined) return null;
+  return {
+    label,
+    willExceed: willExceed?.type === 'noul' && willExceed.noul >= NOUL_ASSERT.willExceed,
+    confidence: severity.confidence,
+  };
+}
+
+export interface ReminderAction<P extends string> {
+  surfaced: boolean;
+  priority: P | null;
+}
+
+/** D6: surfaced at Noul ≥0.6; priority only orders the list (presentation). */
+export function applyReminder<P extends string>(
+  dueSoon: JevAnswer | undefined,
+  priority: JevAnswer | undefined,
+  priorities: readonly P[],
+  criteria: readonly string[],
+): ReminderAction<P> | null {
+  if (dueSoon?.type !== 'noul') return null;
+  const level = scoreLevel(priority, criteria);
+  return {
+    surfaced: dueSoon.noul >= NOUL_ASSERT.dueSoon,
+    priority: level === null ? null : (priorities[level] ?? null),
+  };
+}
