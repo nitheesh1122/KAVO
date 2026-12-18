@@ -20,6 +20,7 @@ import { detectDateOrder } from './ingest/dates.js';
 import { decodeStatement } from './ingest/decode.js';
 import { dedupeHash } from './ingest/dedupe.js';
 import { INGEST_LIMITS } from './ingest/limits.js';
+import { findLayout, mappingFor, STATEMENT_LAYOUTS } from './ingest/layouts.js';
 import { ownMerchantKey } from './ingest/merchantKey.js';
 import { normalizeRows } from './ingest/normalize.js';
 import { headerFingerprint, parseStatement } from './ingest/parseCsv.js';
@@ -56,6 +57,7 @@ function toView(batch: BatchDoc, preview?: string[][]): UploadBatchView {
     columnMapping: (batch.columnMapping ?? {}) as Record<string, string>,
     mappingConfidence: (batch.mappingConfidence ?? {}) as Record<string, number>,
     dateFormat: batch.dateFormat ?? null,
+    layout: STATEMENT_LAYOUTS.find((l) => l.id === batch.layoutId)?.name ?? null,
     counts: {
       total: batch.counts?.total ?? 0,
       imported: batch.counts?.imported ?? 0,
@@ -143,10 +145,17 @@ export function createUploadService(deps: UploadServiceDeps) {
       const headers = staging.headers;
       const rows = staging.rows.map((r) => ({ line: r.line, cells: [...r.cells] }));
 
-      // 1. Column mapping: the user's confirmation wins; otherwise ask D1.
+      // 1. Column mapping: the user's confirmation wins, then a preset layout (A21),
+      //    otherwise ask D1.
       let mapping: ColumnMapping;
+      const layout = batch.mappingConfirmedByUser ? null : findLayout(headers);
       if (batch.mappingConfirmedByUser) {
         mapping = columnMappingSchema.parse(batch.columnMapping);
+      } else if (layout) {
+        mapping = columnMappingSchema.parse(mappingFor(layout, headers));
+        batch.columnMapping = mapping;
+        batch.layoutId = layout.id;
+        batch.dateFormat ??= layout.dateFormat;
       } else {
         const d1 = await decisionLayer.mapColumns({
           headers,

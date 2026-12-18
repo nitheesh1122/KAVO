@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { BatchStatus } from '../../components/domain/BatchStatus';
 import { MappingForm } from '../../components/domain/MappingForm';
 import { PrivacyNoticeModal } from '../../components/domain/PrivacyNoticeModal';
+import { TemplateHelp } from '../../components/domain/TemplateHelp';
 import { UploadDropzone } from '../../components/domain/UploadDropzone';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
@@ -90,6 +91,7 @@ export function UploadFlow({
     ) : (
       <div className="space-y-4">
         <UploadDropzone onFile={onFile} />
+        <TemplateHelp />
         {create.isError &&
           !(
             create.error instanceof ApiError && create.error.code === 'PRIVACY_NOTICE_REQUIRED'

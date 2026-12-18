@@ -12,11 +12,11 @@ const uniqueEmail = (prefix: string) =>
 /** Layout B: Txn Date · Value Date · Description · Ref No. · Debit · Credit · Balance. */
 export async function matchLayoutB(page: Page) {
   await expect(page.getByText(/match the columns yourself/)).toBeVisible();
-  await page.getByLabel(/Separate money in \/ out/).check();
-  await page.getByLabel('Date', { exact: true }).selectOption('Txn Date');
-  await page.getByLabel('Description', { exact: true }).selectOption('Description');
-  await page.getByLabel('Money out (debit)').selectOption('Debit');
-  await page.getByLabel('Money in (credit)').selectOption('Credit');
+  await page.getByLabel(/Separate Money in and Money out/).check();
+  await page.getByLabel('Date column', { exact: true }).selectOption('Txn Date');
+  await page.getByLabel('Description column', { exact: true }).selectOption('Description');
+  await page.getByLabel('Money out column', { exact: true }).selectOption('Debit');
+  await page.getByLabel('Money in column', { exact: true }).selectOption('Credit');
 }
 
 /** Registers, imports sample B through onboarding and lands on the dashboard. */

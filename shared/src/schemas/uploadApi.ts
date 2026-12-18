@@ -30,6 +30,8 @@ export interface UploadBatchView {
   columnMapping: Record<string, string>;
   mappingConfidence: Record<string, number>;
   dateFormat: 'DD/MM/YYYY' | 'MM/DD/YYYY' | null;
+  /** Name of the preset layout the file matched (A21), e.g. "Kavo template". */
+  layout: string | null;
   counts: { total: number; imported: number; duplicates: number; failed: number };
   rowErrors: { line: number; code: string; column: string | null }[];
   decisionStats: {

@@ -61,7 +61,10 @@ export function BatchStatus({ batch, actions }: { batch: UploadBatchView; action
         />
         <div>
           <p className="font-bold text-kavo-navy">Import finished</p>
-          <p className="text-sm text-kavo-gray">{batch.filename}</p>
+          <p className="text-sm text-kavo-gray">
+            {batch.filename}
+            {batch.layout ? ` · read using the ${batch.layout}` : ''}
+          </p>
         </div>
       </div>
 

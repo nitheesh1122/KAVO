@@ -46,6 +46,7 @@ export default {
         lg: ['20px', { lineHeight: '28px' }],
         xl: ['28px', { lineHeight: '36px', letterSpacing: '-0.01em' }],
         display: ['40px', { lineHeight: '48px', letterSpacing: '-0.02em' }],
+        hero: ['56px', { lineHeight: '60px', letterSpacing: '-0.03em' }],
       },
       borderRadius: {
         card: '12px',

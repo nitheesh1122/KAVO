@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { expectAccessible } from './axe';
 import { expect, test } from './fixtures';
+import { matchLayoutB } from './flows';
 
 /**
  * Phase B upload journey against the real API (no TypeSafe key in E2E, so the
@@ -23,17 +24,6 @@ async function register(page: Page) {
   await page.getByLabel('Password', { exact: true }).fill('blue-river-42');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kavo' })).toBeVisible();
-}
-
-/** Layout B: Txn Date · Value Date · Description · Ref No. · Debit · Credit · Balance. */
-async function matchLayoutB(page: Page) {
-  await expect(page.getByText(/match the columns yourself/)).toBeVisible();
-  await page.getByLabel(/Separate money in \/ out/).check();
-  await page.getByLabel('Date', { exact: true }).selectOption('Txn Date');
-  await page.getByLabel('Description', { exact: true }).selectOption('Description');
-  await page.getByLabel('Money out (debit)').selectOption('Debit');
-  await page.getByLabel('Money in (credit)').selectOption('Credit');
-  await page.getByLabel('Balance (optional)').selectOption('Balance');
 }
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -119,4 +109,30 @@ test('uploads page: duplicates skipped, unreadable rows reported, history kept',
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('navigation', { name: 'Main (mobile)' })).toBeVisible();
   await expectAccessible(page);
+});
+
+test('a file in the Kavo template imports with no questions', async ({ page, request }) => {
+  await register(page);
+  await page.goto('/onboarding/upload');
+
+  const link = page.getByRole('link', { name: 'Download the template (CSV)' });
+  const href = await link.getAttribute('href');
+  const template = await request.get(href ?? '');
+  expect(template.ok()).toBe(true);
+  expect((await template.text()).trim()).toBe('Date,Description,Amount');
+
+  const body = [
+    'Date,Description,Amount',
+    '01/12/2026,NEFT/ACME LTD/SALARY,"85,000.00"',
+    '03/12/2026,UPI/CORNER STORE/Groceries,-344.19',
+  ].join('\r\n');
+  await page.getByLabel('Bank statement CSV file').setInputFiles({
+    name: 'my-rows.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(body),
+  });
+  await page.getByRole('button', { name: 'I understand, continue' }).click();
+  await expect(page.getByText('Import finished')).toBeVisible();
+  await expect(page.getByText(/read using the Kavo template/)).toBeVisible();
+  await expect(page.getByText('transactions added').locator('xpath=..')).toContainText('2');
 });

@@ -31,6 +31,8 @@ const uploadBatchSchema = new Schema(
     fileSize: { type: Number, required: true },
     encoding: { type: String, default: null },
     headerFingerprint: { type: String, default: null },
+    /** Preset layout the file matched (A21), or null when D1 or the user mapped it. */
+    layoutId: { type: String, default: null },
     headers: { type: [String], default: [] },
     status: { type: String, enum: UPLOAD_STATUSES, required: true, default: 'queued' },
     failureCode: { type: String, enum: [...BATCH_FAILURE_CODES, null], default: null },

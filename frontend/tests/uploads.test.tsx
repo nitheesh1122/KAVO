@@ -24,6 +24,7 @@ function batchView(overrides: Partial<UploadBatchView> = {}): UploadBatchView {
     columnMapping: {},
     mappingConfidence: {},
     dateFormat: null,
+    layout: null,
     counts: { total: 25, imported: 25, duplicates: 0, failed: 0 },
     rowErrors: [],
     decisionStats: { calls: 1, cacheHits: 0, costUsd: 0, reviewCount: 0, degraded: false },
@@ -229,8 +230,9 @@ describe('column confirmation', () => {
     renderAt('/app/uploads?batch=b2');
 
     expect(await screen.findByText(/match the columns yourself/)).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /File preview/ })).toHaveTextContent(
-      'NEFT/ACME LTD/SALARY',
+    // Each column choice shows an example from the file instead of a preview table.
+    expect(screen.getByLabelText('Description column')).toHaveTextContent(
+      'Description — e.g. NEFT/ACME LTD/SALARY',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue import' }));
@@ -240,11 +242,11 @@ describe('column confirmation', () => {
 
     const pick = (label: string, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fireEvent.click(screen.getByLabelText(/Separate money in \/ out/));
-    pick('Date', 'Txn Date');
-    pick('Description', 'Description');
-    pick('Money out (debit)', 'Debit');
-    pick('Money in (credit)', 'Credit');
+    fireEvent.click(screen.getByLabelText(/Separate Money in and Money out/));
+    pick('Date column', 'Txn Date');
+    pick('Description column', 'Description');
+    pick('Money out column', 'Debit');
+    pick('Money in column', 'Credit');
     fireEvent.click(screen.getByLabelText(/Day first/));
     fireEvent.click(screen.getByRole('button', { name: 'Continue import' }));
 
@@ -269,12 +271,40 @@ describe('column confirmation', () => {
     });
     renderAt('/app/uploads?batch=b2');
 
-    expect(await screen.findByLabelText('Amount')).toHaveValue('Credit');
+    expect(await screen.findByLabelText('Amount column')).toHaveValue('Credit');
     expect(screen.queryByText('How are dates written?')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue import' }));
     await waitFor(() => expect(server.sent('POST', '/uploads/b2/mapping')).toHaveLength(1));
     expect(JSON.parse(String(server.sent('POST', '/uploads/b2/mapping')[0]?.init.body))).toEqual({
       mapping: { date: 'Txn Date', description: 'Description', amount: 'Credit' },
+    });
+  });
+});
+
+describe('date-only confirmation', () => {
+  it('asks just for the date order when the columns are already known', async () => {
+    const server = fakeServer({
+      completedAt: COMPLETED,
+      privacyVersion: PRIVACY_NOTICE.version,
+      batches: [
+        batchView({
+          id: 'b2',
+          status: 'needs_confirmation',
+          confirmationReasons: ['DATE_AMBIGUOUS'],
+          columnMapping: { date: 'Txn Date', description: 'Description', amount: 'Credit' },
+        }),
+      ],
+    });
+    renderAt('/app/uploads?batch=b2');
+
+    expect(await screen.findByText(/We found your columns/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Date column')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Month first/));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue import' }));
+    await waitFor(() => expect(server.sent('POST', '/uploads/b2/mapping')).toHaveLength(1));
+    expect(JSON.parse(String(server.sent('POST', '/uploads/b2/mapping')[0]?.init.body))).toEqual({
+      mapping: { date: 'Txn Date', description: 'Description', amount: 'Credit' },
+      dateFormat: 'MM/DD/YYYY',
     });
   });
 });

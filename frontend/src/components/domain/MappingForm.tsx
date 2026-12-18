@@ -9,217 +9,223 @@ import {
 import { type FormEvent, useId, useState } from 'react';
 
 import { useConfirmMapping } from '../../features/uploads/api';
-import { CONFIRMATION_COPY, FIELD_LABELS } from '../../features/uploads/copy';
+import { CONFIRMATION_COPY } from '../../features/uploads/copy';
 import { cn } from '../../lib/cn';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { SelectField } from '../ui/SelectField';
 
 type Shape = 'single' | 'split';
-
-const SHAPE_FIELDS: Record<Shape, MappingField[]> = {
-  single: ['date', 'description', 'amount', 'drCr', 'balance'],
-  split: ['date', 'description', 'debit', 'credit', 'balance'],
-};
-const OPTIONAL: ReadonlySet<MappingField> = new Set(['drCr', 'balance']);
+type Choice = Partial<Record<MappingField, string>>;
 
 const DATE_EXAMPLES: Record<DateOrder, string> = {
   'DD/MM/YYYY': 'Day first — 03/04/2026 is 3 April',
   'MM/DD/YYYY': 'Month first — 03/04/2026 is March 4',
 };
 
+/** The first non-empty value of each column in the preview, to show beside its name. */
+function examplesByHeader(batch: UploadBatchView): Map<string, string> {
+  const examples = new Map<string, string>();
+  batch.headers.forEach((header, i) => {
+    const value = (batch.preview ?? []).map((row) => row[i]?.trim()).find(Boolean);
+    if (value) examples.set(header, value.length > 28 ? `${value.slice(0, 27)}…` : value);
+  });
+  return examples;
+}
+
+function RadioCard({
+  name,
+  checked,
+  onChange,
+  title,
+  text,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  title: string;
+  text: string;
+}) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer gap-3 rounded-input border p-3',
+        checked
+          ? 'border-kavo-blue-ink bg-white ring-1 ring-kavo-blue-ink'
+          : 'border-kavo-border bg-white hover:border-slate-300',
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="mt-1 h-4 w-4 accent-kavo-blue-ink"
+      />
+      <span>
+        <span className="block text-sm font-semibold text-kavo-ink">{title}</span>
+        <span className="block text-sm text-kavo-gray">{text}</span>
+      </span>
+    </label>
+  );
+}
+
 /**
- * §8.2 needs_confirmation: editable column choices (pre-filled with any
- * suggestion) plus the date order when the file can't prove it. The shared
- * schema checks the mapping before it is sent; the server checks it again.
+ * §8.2 needs_confirmation, kept to the few questions that matter: which column
+ * holds the date, the description and the amount (one column, or money in and
+ * out), plus the date order only when the file can't prove it. Each option shows
+ * an example from the user's own file. The shared schema checks the answer
+ * before it is sent; the server checks it again.
  */
 export function MappingForm({ batch }: { batch: UploadBatchView }) {
   const confirm = useConfirmMapping(batch.id);
-  const suggested = batch.columnMapping as Partial<Record<MappingField, string>>;
+  const suggested = batch.columnMapping as Choice;
   const [shape, setShape] = useState<Shape>(
     suggested.debit || suggested.credit ? 'split' : 'single',
   );
-  const [values, setValues] = useState<Partial<Record<MappingField, string>>>(suggested);
+  const [values, setValues] = useState<Choice>(suggested);
+  const [hasDrCr, setHasDrCr] = useState(Boolean(suggested.drCr));
   const [dateFormat, setDateFormat] = useState<DateOrder | ''>(batch.dateFormat ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const shapeName = useId();
   const dateName = useId();
 
   const needsDate = batch.confirmationReasons.some((r) => r.startsWith('DATE_'));
-  const preview = batch.preview ?? [];
+  const onlyDates = needsDate && batch.confirmationReasons.every((r) => r.startsWith('DATE_'));
+  const [showColumns, setShowColumns] = useState(!onlyDates);
+  const examples = examplesByHeader(batch);
+
+  const fields: MappingField[] =
+    shape === 'single'
+      ? ['date', 'description', 'amount', ...(hasDrCr ? (['drCr'] as const) : [])]
+      : ['date', 'description', 'debit', 'credit'];
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const mapping: Record<string, string> = {};
-    for (const field of SHAPE_FIELDS[shape]) {
+    const next: Record<string, string> = {};
+    for (const field of fields) {
       const column = values[field];
       if (column) mapping[field] = column;
-    }
-    const next: Record<string, string> = {};
-    // Report every empty required choice at once; the schema's cross-field rules
-    // only run once the basic fields are present.
-    for (const field of SHAPE_FIELDS[shape]) {
-      if (!OPTIONAL.has(field) && !mapping[field]) next[field] = 'Choose a column';
+      else next[field] = 'Choose a column';
     }
     const parsed = columnMappingSchema.safeParse(mapping);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const path = String(issue.path[0] ?? 'form');
-        next[path] ??= issue.code === 'invalid_type' ? 'Choose a column' : issue.message;
+        next[String(issue.path[0] ?? 'date')] ??= issue.message;
       }
     }
     if (needsDate && !dateFormat) next.dateFormat = 'Choose how dates are written';
     setErrors(next);
-    if (Object.keys(next).length > 0 || !parsed.success) return;
-
+    if (Object.keys(next).length > 0 || !parsed.success) {
+      if (Object.keys(next).some((k) => k !== 'dateFormat')) setShowColumns(true);
+      return;
+    }
     confirm.mutate({
       mapping: parsed.data as ColumnMapping,
       ...(dateFormat ? { dateFormat } : {}),
     });
   };
 
+  const select = (field: MappingField, label: string) => (
+    <SelectField
+      key={field}
+      label={label}
+      value={values[field] ?? ''}
+      error={errors[field]}
+      onChange={(event) => setValues((v) => ({ ...v, [field]: event.target.value }))}
+    >
+      <option value="">Choose a column</option>
+      {batch.headers.map((header) => (
+        <option key={header} value={header}>
+          {examples.has(header) ? `${header} — e.g. ${examples.get(header)}` : header}
+        </option>
+      ))}
+    </SelectField>
+  );
+
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
-      <div className="space-y-2">
-        {batch.confirmationReasons.map((reason) => (
-          <Alert key={reason} tone="info">
-            {CONFIRMATION_COPY[reason] ?? 'Please check how this file should be read.'}
-          </Alert>
-        ))}
-      </div>
+      {batch.confirmationReasons.map((reason) => (
+        <Alert key={reason} tone="info">
+          {CONFIRMATION_COPY[reason] ?? 'Please check how this file should be read.'}
+        </Alert>
+      ))}
 
-      {preview.length > 0 && (
-        <section aria-labelledby="preview-title">
-          <h3 id="preview-title" className="text-sm font-bold text-kavo-navy">
-            The first rows of your file
-          </h3>
-          <div
-            className="mt-2 overflow-x-auto rounded-input border border-kavo-border"
-            tabIndex={0}
-            role="region"
-            aria-label="File preview (scrolls sideways)"
-          >
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-kavo-bg text-kavo-ink">
-                <tr>
-                  {batch.headers.map((header) => (
-                    <th
-                      key={header}
-                      scope="col"
-                      className="whitespace-nowrap px-3 py-2 font-semibold"
-                    >
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {preview.slice(0, 5).map((row, i) => (
-                  <tr key={i} className="border-t border-kavo-border">
-                    {batch.headers.map((header, j) => (
-                      <td
-                        key={header}
-                        className="max-w-[16rem] truncate whitespace-nowrap px-3 py-2 text-kavo-gray"
-                      >
-                        {row[j] ?? ''}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {showColumns ? (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {select('date', 'Date column')}
+            {select('description', 'Description column')}
           </div>
-        </section>
-      )}
 
-      <fieldset>
-        <legend className="text-sm font-bold text-kavo-navy">
-          How does this file show amounts?
-        </legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {(
-            [
-              ['single', 'One amount column', 'Signed amounts, or amounts with a Dr/Cr column'],
-              ['split', 'Separate money in / out', 'A debit column and a credit column'],
-            ] as const
-          ).map(([value, title, text]) => (
-            <label
-              key={value}
-              className={cn(
-                'flex cursor-pointer gap-3 rounded-input border p-3',
-                shape === value
-                  ? 'border-kavo-blue-ink bg-white ring-1 ring-kavo-blue-ink'
-                  : 'border-kavo-border bg-white hover:border-slate-300',
-              )}
-            >
-              <input
-                type="radio"
+          <fieldset>
+            <legend className="text-sm font-semibold text-kavo-ink">Amounts are in…</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <RadioCard
                 name={shapeName}
-                value={value}
-                checked={shape === value}
-                onChange={() => setShape(value)}
-                className="mt-1 h-4 w-4 accent-kavo-blue-ink"
+                checked={shape === 'single'}
+                onChange={() => setShape('single')}
+                title="One Amount column"
+                text="Money out has a minus sign, or a DR/CR column says which way"
               />
-              <span>
-                <span className="block text-sm font-semibold text-kavo-ink">{title}</span>
-                <span className="block text-sm text-kavo-gray">{text}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              <RadioCard
+                name={shapeName}
+                checked={shape === 'split'}
+                onChange={() => setShape('split')}
+                title="Separate Money in and Money out columns"
+                text="Often called Credit and Debit, or Deposit and Withdrawal"
+              />
+            </div>
+          </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {SHAPE_FIELDS[shape].map((field) => {
-          const { label, hint } = FIELD_LABELS[field];
-          const optional = OPTIONAL.has(field);
-          return (
-            <SelectField
-              key={field}
-              label={optional ? `${label} (optional)` : label}
-              hint={hint}
-              value={values[field] ?? ''}
-              error={errors[field]}
-              onChange={(event) => setValues((v) => ({ ...v, [field]: event.target.value }))}
-            >
-              <option value="">{optional ? 'Not in this file' : 'Choose a column'}</option>
-              {batch.headers.map((header) => (
-                <option key={header} value={header}>
-                  {header}
-                </option>
-              ))}
-            </SelectField>
-          );
-        })}
-      </div>
+          {shape === 'single' ? (
+            <div className="space-y-4">
+              {select('amount', 'Amount column')}
+              <label className="flex cursor-pointer items-start gap-2 text-sm text-kavo-ink">
+                <input
+                  type="checkbox"
+                  checked={hasDrCr}
+                  onChange={(event) => setHasDrCr(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-kavo-blue-ink"
+                />
+                My bank writes DR or CR in a separate column instead of using minus signs
+              </label>
+              {hasDrCr && select('drCr', 'DR/CR column')}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {select('credit', 'Money in column')}
+              {select('debit', 'Money out column')}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-kavo-gray">
+          We found your columns.{' '}
+          <button
+            type="button"
+            onClick={() => setShowColumns(true)}
+            className="font-semibold text-kavo-blue-ink underline-offset-2 hover:underline"
+          >
+            Change them
+          </button>
+        </p>
+      )}
 
       {needsDate && (
         <fieldset aria-describedby={errors.dateFormat ? `${dateName}-error` : undefined}>
-          <legend className="text-sm font-bold text-kavo-navy">How are dates written?</legend>
+          <legend className="text-sm font-semibold text-kavo-ink">How are dates written?</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {DATE_ORDERS.map((order) => (
-              <label
+              <RadioCard
                 key={order}
-                className={cn(
-                  'flex cursor-pointer gap-3 rounded-input border p-3',
-                  dateFormat === order
-                    ? 'border-kavo-blue-ink bg-white ring-1 ring-kavo-blue-ink'
-                    : 'border-kavo-border bg-white hover:border-slate-300',
-                )}
-              >
-                <input
-                  type="radio"
-                  name={dateName}
-                  value={order}
-                  checked={dateFormat === order}
-                  onChange={() => setDateFormat(order)}
-                  className="mt-1 h-4 w-4 accent-kavo-blue-ink"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-kavo-ink">{order}</span>
-                  <span className="block text-sm text-kavo-gray">{DATE_EXAMPLES[order]}</span>
-                </span>
-              </label>
+                name={dateName}
+                checked={dateFormat === order}
+                onChange={() => setDateFormat(order)}
+                title={order}
+                text={DATE_EXAMPLES[order]}
+              />
             ))}
           </div>
           {errors.dateFormat && (

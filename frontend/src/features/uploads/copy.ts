@@ -1,19 +1,9 @@
-import type { MappingField, RowErrorCode } from '@kavo/shared';
+import type { RowErrorCode } from '@kavo/shared';
 
 /**
  * Plain-language wording for the upload codes the API reports. Presentation
  * only: the codes themselves are decided on the server.
  */
-export const FIELD_LABELS: Record<MappingField, { label: string; hint: string }> = {
-  date: { label: 'Date', hint: 'When the transaction happened' },
-  description: { label: 'Description', hint: 'The narration or remarks text' },
-  amount: { label: 'Amount', hint: 'One column holding every amount' },
-  debit: { label: 'Money out (debit)', hint: 'Withdrawals or debits' },
-  credit: { label: 'Money in (credit)', hint: 'Deposits or credits' },
-  drCr: { label: 'Dr/Cr indicator', hint: 'Optional — says whether each amount is DR or CR' },
-  balance: { label: 'Balance', hint: 'Optional — the running balance' },
-};
-
 export const CONFIRMATION_COPY: Record<string, string> = {
   MAPPING_UNAVAILABLE:
     'Automatic column matching isn’t available right now, so please match the columns yourself.',
