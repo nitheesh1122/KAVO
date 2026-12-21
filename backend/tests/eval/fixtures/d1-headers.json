@@ -1,0 +1,137 @@
+[
+  {
+    "id": "layout-a",
+    "headers": [
+      "Date",
+      "Narration",
+      "Chq./Ref.No.",
+      "Value Dt",
+      "Withdrawal Amt.",
+      "Deposit Amt.",
+      "Closing Balance"
+    ],
+    "expected": {
+      "date": "Date",
+      "description": "Narration",
+      "debit": "Withdrawal Amt.",
+      "credit": "Deposit Amt.",
+      "balance": "Closing Balance"
+    }
+  },
+  {
+    "id": "layout-b",
+    "headers": [
+      "Txn Date",
+      "Value Date",
+      "Description",
+      "Ref No./Cheque No.",
+      "Debit",
+      "Credit",
+      "Balance"
+    ],
+    "expected": {
+      "date": "Txn Date",
+      "description": "Description",
+      "debit": "Debit",
+      "credit": "Credit",
+      "balance": "Balance"
+    }
+  },
+  {
+    "id": "layout-c",
+    "headers": [
+      "Transaction Date",
+      "Transaction Remarks",
+      "Amount (INR)",
+      "Dr/Cr",
+      "Balance (INR)"
+    ],
+    "expected": {
+      "date": "Transaction Date",
+      "description": "Transaction Remarks",
+      "amount": "Amount (INR)",
+      "drCr": "Dr/Cr",
+      "balance": "Balance (INR)"
+    }
+  },
+  {
+    "id": "layout-d",
+    "headers": ["Date", "Description", "Amount", "Balance"],
+    "expected": {
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount",
+      "balance": "Balance"
+    }
+  },
+  {
+    "id": "particulars",
+    "headers": ["Tran Date", "Particulars", "Chq No", "Withdrawals", "Deposits", "Balance"],
+    "expected": {
+      "date": "Tran Date",
+      "description": "Particulars",
+      "debit": "Withdrawals",
+      "credit": "Deposits",
+      "balance": "Balance"
+    }
+  },
+  {
+    "id": "posted",
+    "headers": [
+      "Posted Date",
+      "Value Date",
+      "Details",
+      "Debit Amount",
+      "Credit Amount",
+      "Running Balance"
+    ],
+    "expected": {
+      "date": "Posted Date",
+      "description": "Details",
+      "debit": "Debit Amount",
+      "credit": "Credit Amount",
+      "balance": "Running Balance"
+    }
+  },
+  {
+    "id": "card",
+    "headers": ["Date", "Transaction Details", "Reward Points", "Amount", "Cr/Dr"],
+    "expected": {
+      "date": "Date",
+      "description": "Transaction Details",
+      "amount": "Amount",
+      "drCr": "Cr/Dr"
+    }
+  },
+  {
+    "id": "no-balance",
+    "headers": ["Value Date", "Narrative", "Withdrawal", "Deposit"],
+    "expected": {
+      "date": "Value Date",
+      "description": "Narrative",
+      "debit": "Withdrawal",
+      "credit": "Deposit"
+    }
+  },
+  {
+    "id": "signed",
+    "headers": ["S.No", "Txn Posted Date", "Remarks", "Txn Amount", "Available Balance"],
+    "expected": {
+      "date": "Txn Posted Date",
+      "description": "Remarks",
+      "amount": "Txn Amount",
+      "balance": "Available Balance"
+    }
+  },
+  {
+    "id": "mixed-case",
+    "headers": ["DATE", "PARTICULARS", "REF NO", "DEBIT (INR)", "CREDIT (INR)", "BALANCE (INR)"],
+    "expected": {
+      "date": "DATE",
+      "description": "PARTICULARS",
+      "debit": "DEBIT (INR)",
+      "credit": "CREDIT (INR)",
+      "balance": "BALANCE (INR)"
+    }
+  }
+]

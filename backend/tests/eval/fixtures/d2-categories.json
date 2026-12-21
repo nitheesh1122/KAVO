@@ -1,0 +1,502 @@
+[
+  {
+    "description": "UPI/412345678901/SWIGGY/swiggy@icici/Food order",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "UPI/412345678902/ZOMATO ONLINE/zomato@hdfcbank/Dinner",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "POS XXXX4421 DOMINOS PIZZA KORAMANGALA",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "POS XXXX4421 CAFE COFFEE DAY INDIRANAGAR",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "UPI/412345678903/CHAAYOS/chaayos@ybl/Tea",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "POS XXXX7710 HALDIRAMS CONNAUGHT PLACE",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "UPI/412345678904/BURGER KING INDIA/bk@axisbank/Lunch",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "POS XXXX7710 MTR RESTAURANT LALBAGH",
+    "kindLabel": "likely expense",
+    "expected": "Food & Dining"
+  },
+  {
+    "description": "UPI/412345678905/BIGBASKET/bigbasket@icici/Order",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "UPI/412345678906/BLINKIT/blinkit@axis/Groceries",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "POS XXXX4421 DMART AVENUE SUPERMART",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "UPI/412345678907/ZEPTO/zepto@ybl/Order",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "POS XXXX7710 RELIANCE FRESH JAYANAGAR",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "UPI/412345678908/NANDINI MILK PARLOUR/nandini@okaxis",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "POS XXXX4421 MORE SUPERMARKET HSR",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "UPI/412345678909/SRI LAKSHMI PROVISION STORES/9845012345@ybl",
+    "kindLabel": "likely expense",
+    "expected": "Groceries"
+  },
+  {
+    "description": "UPI/412345678910/UBER INDIA/uber@icici/Ride",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "UPI/412345678911/OLA CABS/olacabs@hdfcbank/Trip",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "POS XXXX4421 INDIAN OIL PETROL PUMP",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "UPI/412345678912/RAPIDO/rapido@ybl/Bike taxi",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "UPI/412345678913/BMRCL METRO CARD/bmrcl@sbi/Recharge",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "IMPS/412345678914/FASTAG RECHARGE PAYTM",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "POS XXXX7710 HP PETROL BUNK HOSUR ROAD",
+    "kindLabel": "likely expense",
+    "expected": "Transport"
+  },
+  {
+    "description": "UPI/412345678915/AMAZON PAY/amazon@apl/Order",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "UPI/412345678916/FLIPKART/flipkart@axisbank/Purchase",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "POS XXXX4421 LIFESTYLE STORES PHOENIX",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "UPI/412345678917/MYNTRA DESIGNS/myntra@icici/Order",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "POS XXXX7710 CROMA ELECTRONICS",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "POS XXXX4421 DECATHLON SPORTS",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "UPI/412345678918/MEESHO/meesho@ybl/Order",
+    "kindLabel": "likely expense",
+    "expected": "Shopping"
+  },
+  {
+    "description": "UPI/412345678919/BESCOM ELECTRICITY/bescom@sbi/Bill",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678920/AIRTEL PREPAID/airtel@ybl/Recharge",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678921/JIO RECHARGE/jio@hdfcbank/Plan",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678922/BWSSB WATER BILL/bwssb@sbi",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678923/ACT FIBERNET/actfibernet@icici/Broadband",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678924/INDANE GAS/indane@sbi/Cylinder",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "UPI/412345678925/TATA PLAY DTH/tataplay@axisbank",
+    "kindLabel": "likely expense",
+    "expected": "Bills & Utilities"
+  },
+  {
+    "description": "NEFT/412345678926/RAMESH KUMAR/RENT DEC",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "IMPS/412345678927/PRESTIGE APARTMENT OWNERS ASSOC/MAINTENANCE",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "UPI/412345678928/URBAN COMPANY/urbancompany@icici/Plumber",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "NEFT/412345678929/LANDLORD SUNITA RAO/HOUSE RENT",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "UPI/412345678930/NOBROKER/nobroker@ybl/Rent payment",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "UPI/412345678931/MYGATE SOCIETY/mygate@hdfcbank/Maintenance",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "UPI/412345678932/HOUSEJOY SERVICES/housejoy@axis/Cleaning",
+    "kindLabel": "likely expense",
+    "expected": "Rent & Housing"
+  },
+  {
+    "description": "UPI/412345678933/APOLLO PHARMACY/apollo@icici/Medicines",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "POS XXXX4421 MANIPAL HOSPITAL OPD",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "UPI/412345678934/PRACTO/practo@ybl/Consultation",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "UPI/412345678935/1MG TECHNOLOGIES/1mg@axisbank/Medicines",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "POS XXXX7710 THYROCARE LABS",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "UPI/412345678936/NETMEDS/netmeds@hdfcbank/Order",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "NEFT/412345678937/STAR HEALTH INSURANCE/PREMIUM",
+    "kindLabel": "likely expense",
+    "expected": "Health"
+  },
+  {
+    "description": "UPI/412345678938/NETFLIX/netflix@icici/Subscription",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "POS XXXX4421 PVR CINEMAS FORUM MALL",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "UPI/412345678939/BOOKMYSHOW/bms@ybl/Tickets",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "UPI/412345678940/SPOTIFY INDIA/spotify@axisbank/Premium",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "UPI/412345678941/HOTSTAR/hotstar@hdfcbank/Subscription",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "POS XXXX7710 INOX LEISURE",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "UPI/412345678942/STEAM GAMES/steam@icici/Purchase",
+    "kindLabel": "likely expense",
+    "expected": "Entertainment"
+  },
+  {
+    "description": "UPI/412345678943/IRCTC/irctc@sbi/Train ticket",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "UPI/412345678944/MAKEMYTRIP/mmt@icici/Flight",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "UPI/412345678945/INDIGO AIRLINES/indigo@axisbank/Booking",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "UPI/412345678946/REDBUS/redbus@ybl/Bus ticket",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "POS XXXX4421 TAJ HOTELS MUMBAI",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "UPI/412345678947/OYO ROOMS/oyo@hdfcbank/Stay",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "UPI/412345678948/GOIBIBO/goibibo@icici/Hotel",
+    "kindLabel": "likely expense",
+    "expected": "Travel"
+  },
+  {
+    "description": "NEFT/412345678949/DELHI PUBLIC SCHOOL/TERM FEES",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "UPI/412345678950/BYJUS/byjus@icici/Course",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "UPI/412345678951/UDEMY/udemy@axisbank/Course",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "UPI/412345678952/UNACADEMY/unacademy@ybl/Plus",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "NEFT/412345678953/VTU UNIVERSITY/EXAM FEE",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "POS XXXX4421 SAPNA BOOK HOUSE",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "UPI/412345678954/COURSERA/coursera@hdfcbank/Certificate",
+    "kindLabel": "likely expense",
+    "expected": "Education"
+  },
+  {
+    "description": "ACH/412345678955/BAJAJ FINANCE EMI",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "NACH/412345678956/HDFC BANK PERSONAL LOAN EMI",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "ACH/412345678957/HOME LOAN EMI SBI",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "UPI/412345678958/CRED CLUB/cred@axisbank/Credit card bill",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "NACH/412345678959/TATA CAPITAL CAR LOAN",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "IB BILLPAY/412345678960/ICICI CREDIT CARD PAYMENT",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "ACH/412345678961/ZESTMONEY EMI",
+    "kindLabel": "likely expense",
+    "expected": "EMI & Loans"
+  },
+  {
+    "description": "ACH/412345678962/ZERODHA BROKING/FUNDS",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "NACH/412345678963/SIP AXIS MUTUAL FUND",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "UPI/412345678964/GROWW/groww@icici/SIP",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "NEFT/412345678965/LIC OF INDIA/POLICY PREMIUM",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "TRF/412345678966/FD BOOKED 12 MONTHS",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "NACH/412345678967/PPF DEPOSIT SBI",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "UPI/412345678968/KUVERA/kuvera@ybl/Mutual fund",
+    "kindLabel": "likely expense",
+    "expected": "Investments"
+  },
+  {
+    "description": "NEFT/412345678969/ACME TECHNOLOGIES PVT LTD/SALARY",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "INT CREDIT SAVINGS ACCOUNT",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "UPI/412345678970/REFUND AMAZON/amazon@apl/Refund",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "IMPS/412345678971/FROM PRIYA S/Split dinner",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "NEFT/412345678972/INFOSYS LTD/SALARY NOV",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "CASHBACK CREDIT CARD REWARDS",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "NEFT/412345678973/DIVIDEND TCS LTD",
+    "kindLabel": "likely income",
+    "expected": "Income"
+  },
+  {
+    "description": "ATM WDL XXXX4421 MG ROAD",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "CHQ DEP 000123 CLEARING",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "UPI/412345678974/9900112233@ybl/Payment",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "SERVICE CHARGES SMS ALERTS",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "IMPS/412345678975/P2P TRANSFER",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "NEFT RETURN 412345678976",
+    "kindLabel": "likely expense",
+    "expected": "Other"
+  },
+  {
+    "description": "CASH DEPOSIT CDM KORAMANGALA",
+    "kindLabel": "likely income",
+    "expected": "Other"
+  }
+]

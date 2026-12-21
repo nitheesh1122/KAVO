@@ -56,17 +56,26 @@ Tests need no database or secrets: integration tests and the E2E API start an in
 
 ## Commands (run from the repository root)
 
-| Command                 | What it does                                                            |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `npm run dev:backend`   | Build `shared`, then run the API with reload (`http://localhost:4000`)  |
-| `npm run dev:frontend`  | Build `shared`, then run Vite (`http://localhost:5173`)                 |
-| `npm run build`         | Build `shared`, `backend` and `frontend`                                |
-| `npm run typecheck`     | Strict type-check every workspace                                       |
-| `npm run lint`          | ESLint across the monorepo                                              |
-| `npm run format`        | Format with Prettier (`format:check` to verify only)                    |
-| `npm test`              | Vitest (shared, backend, frontend) + hygiene-gate self-tests            |
-| `npm run test:e2e`      | Playwright E2E: production frontend build + test API on in-memory Mongo |
-| `npm run check:hygiene` | Fail on hardcoded judgment (keyword maps, 80/100 thresholds)            |
+| Command                              | What it does                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `npm run dev:backend`                | Build `shared`, then run the API with reload (`http://localhost:4000`)   |
+| `npm run dev:frontend`               | Build `shared`, then run Vite (`http://localhost:5173`)                  |
+| `npm run build`                      | Build `shared`, `backend` and `frontend`                                 |
+| `npm run typecheck`                  | Strict type-check every workspace                                        |
+| `npm run lint`                       | ESLint across the monorepo                                               |
+| `npm run format`                     | Format with Prettier (`format:check` to verify only)                     |
+| `npm test`                           | Vitest (shared, backend, frontend) + hygiene-gate self-tests             |
+| `npm run test:e2e`                   | Playwright E2E: production frontend build + test API on in-memory Mongo  |
+| `npm run check:hygiene`              | Fail on hardcoded judgment (keyword maps, 80/100 thresholds)             |
+| `npm run test:eval -w @kavo/backend` | Jev accuracy evals (D1, D2, D5, D6); live checks need `TYPESAFE_API_KEY` |
+
+### Jev evals
+
+`backend/tests/eval/` holds the accuracy fixtures: 100 labelled Indian descriptions (D2, target
+≥90%), 10 header layouts (D1), 30 budgets (D5, including monotonicity) and 20 reminder scenarios
+(D6). Without a key only the fixture and privacy checks run. The **Jev evals** workflow runs them
+nightly; add the `TYPESAFE_API_KEY` repository secret (and optionally a `TYPESAFE_MODEL` variable)
+to measure live accuracy.
 
 `shared` is consumed through its built output (`shared/dist`), so the root scripts build it
 first. If you run a single workspace script directly, run `npm run build:shared` beforehand.

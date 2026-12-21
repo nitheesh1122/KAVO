@@ -1,0 +1,57 @@
+name: Jev evals
+
+# Nightly accuracy run against the live Jev decision API (§12): D2 categorisation
+# (100 labelled descriptions, target ≥90%), D1 column mapping (10 layouts), D5
+# budget severity (30 budgets incl. monotonicity) and D6 reminders (20 scenarios).
+# A regression blocks release. Without the TYPESAFE_API_KEY secret the live
+# checks are skipped and only the fixture and privacy checks run.
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    name: Decision evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (from lockfile)
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Report whether live evals will run
+        env:
+          HAS_KEY: ${{ secrets.TYPESAFE_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then
+            echo "Live Jev evals enabled."
+          else
+            echo "::notice title=Live evals skipped::Add the TYPESAFE_API_KEY repository secret to measure Jev accuracy nightly."
+          fi
+
+      - name: Evals
+        env:
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          TYPESAFE_MODEL: ${{ vars.TYPESAFE_MODEL || 'jev-latest' }}
+          JEV_TIMEOUT_MS: '15000'
+          # A small hard cap for the nightly run; the breaker stops calls beyond it.
+          JEV_MONTHLY_BUDGET_USD: '2'
+          JEV_QUESTION_SET_VERSION: eval-${{ github.sha }}
+        run: npm run test:eval -w @kavo/backend

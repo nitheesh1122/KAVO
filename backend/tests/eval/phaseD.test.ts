@@ -18,7 +18,7 @@ import {
   type ReminderInput,
 } from '../../src/services/jev/decisionLayer.js';
 import { findPrivacyViolations } from '../../src/services/jev/privacy.js';
-import { buildLayer } from '../helpers/jev.js';
+import { buildLayer, memoryCache, memoryTelemetry } from '../helpers/jev.js';
 
 interface D5Fixture {
   id: string;
@@ -69,7 +69,13 @@ describe('Phase D eval fixtures', () => {
 const live = loadJevConfig();
 
 describe.skipIf(!live.configured)('Phase D evals against live Jev', () => {
-  const layer = createDecisionLayer({ config: live, logger: createLogger('silent') });
+  // In-memory cache and telemetry: eval runs need no database.
+  const layer = createDecisionLayer({
+    config: live,
+    logger: createLogger('silent'),
+    cache: memoryCache(),
+    telemetry: memoryTelemetry(),
+  });
 
   it('D5: labels match the fixtures and more spending never improves the label', async () => {
     const { decisions } = await layer.scoreBudgets(d5.map((f) => f.input));
