@@ -20,9 +20,10 @@ export async function matchLayoutB(page: Page) {
 }
 
 /** Registers, imports sample B through onboarding and lands on the dashboard. */
-export async function onboardWithSample(page: Page, prefix = 'flow') {
+export async function onboardWithSample(page: Page, prefix = 'flow'): Promise<string> {
+  const email = uniqueEmail(prefix);
   await page.goto('/register');
-  await page.getByLabel('Email', { exact: true }).fill(uniqueEmail(prefix));
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill('blue-river-42');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Kavo' })).toBeVisible();
@@ -34,4 +35,5 @@ export async function onboardWithSample(page: Page, prefix = 'flow') {
   await page.getByRole('link', { name: 'See what we found' }).click();
   await page.getByRole('button', { name: 'Looks good — go to my dashboard' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  return email;
 }

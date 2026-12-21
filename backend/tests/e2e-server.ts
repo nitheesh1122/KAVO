@@ -60,7 +60,12 @@ server.use(
     uploads,
     // The suite signs in far more than 10×/min from one IP; the real limit is
     // covered by the integration tests (tests/integration/auth.test.ts).
-    rateLimits: { globalPerMinute: 10_000, loginPerMinute: 10_000, uploadsPerHour: 10_000 },
+    rateLimits: {
+      globalPerMinute: 10_000,
+      loginPerMinute: 10_000,
+      uploadsPerHour: 10_000,
+      forgotPasswordPer15Min: 10_000,
+    },
   }),
 );
 

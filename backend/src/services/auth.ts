@@ -9,6 +9,7 @@ import { RefreshToken } from '../models/RefreshToken.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { User } from '../models/User.js';
 import { type Mailer, sendSafely } from './email.js';
+import { createLoginBackoff, type LoginBackoff } from './loginBackoff.js';
 import { hmacToken, newFamilyId, randomToken, sha256, signAccessToken } from './tokens.js';
 
 const BCRYPT_COST = 12; // §9.3, decision 10
@@ -39,7 +40,12 @@ const invalidRefresh = () => new AppError('TOKEN_INVALID', 401, 'Session expired
 const invalidReset = () =>
   new AppError('TOKEN_INVALID', 400, 'This reset link is invalid or has expired');
 
-export function createAuthService(config: AuthConfig, mailer: Mailer, logger: Logger) {
+export function createAuthService(
+  config: AuthConfig,
+  mailer: Mailer,
+  logger: Logger,
+  backoff: LoginBackoff = createLoginBackoff(),
+) {
   const hashRefresh = (token: string) => hmacToken(config.refreshSecret, token);
 
   // Compared against when the email is unknown so both paths cost one bcrypt verify.
@@ -97,9 +103,23 @@ export function createAuthService(config: AuthConfig, mailer: Mailer, logger: Lo
       password: string,
       userAgent?: string,
     ): Promise<Session & Pick<LoginResponse, 'hasUploads'>> {
+      const wait = backoff.waitMs(email);
+      if (wait > 0) {
+        const minutes = Math.ceil(wait / 60_000);
+        throw new AppError(
+          'RATE_LIMITED',
+          429,
+          `Too many attempts — try again in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}`,
+          { retryAfterSeconds: Math.ceil(wait / 1000) },
+        );
+      }
       const user = await User.findOne({ email });
       const ok = await bcrypt.compare(password, user?.passwordHash ?? (await getDummyHash()));
-      if (!user || !ok) throw invalidCredentials();
+      if (!user || !ok) {
+        backoff.recordFailure(email);
+        throw invalidCredentials();
+      }
+      backoff.recordSuccess(email);
 
       user.lastLoginAt = new Date();
       await user.save();
@@ -195,6 +215,34 @@ export function createAuthService(config: AuthConfig, mailer: Mailer, logger: Lo
       const updated = await User.updateOne({ _id: used.userId }, { $set: { passwordHash } });
       if (updated.matchedCount === 0) throw invalidReset();
       await revokeAllForUser(String(used.userId));
+    },
+
+    /**
+     * §9.3: a password change revokes every session, then starts a new one here
+     * so this device stays signed in. A wrong current password changes nothing.
+     */
+    async changePassword(
+      userId: string,
+      currentPassword: string,
+      newPassword: string,
+      userAgent?: string,
+    ): Promise<Session> {
+      const user = isValidObjectId(userId) ? await User.findById(userId) : null;
+      if (!user) throw new AppError('AUTH_REQUIRED', 401, 'Sign in to continue');
+      if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+        throw new AppError('INVALID_CREDENTIALS', 400, 'Your current password is incorrect', {
+          fields: [{ path: 'currentPassword', message: 'Your current password is incorrect' }],
+        });
+      }
+      user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+      await user.save();
+      await revokeAllForUser(userId);
+      await EmailToken.deleteMany({ userId: user._id, usedAt: null });
+      const [accessToken, { issued }] = await Promise.all([
+        signAccessToken(config.accessSecret, userId, config.accessTtlMs),
+        issueRefresh(userId, newFamilyId(), userAgent),
+      ]);
+      return { accessToken, refresh: issued };
     },
 
     async getMe(userId: string): Promise<MeResponse> {

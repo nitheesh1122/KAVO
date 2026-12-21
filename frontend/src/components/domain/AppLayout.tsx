@@ -6,6 +6,7 @@ import {
   LogOut,
   type LucideIcon,
   PiggyBank,
+  Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -32,6 +33,7 @@ const NAV: NavItem[] = [
   { to: '/app/budgets', label: 'Budgets', icon: PiggyBank, mobile: true },
   { to: '/app/reminders', label: 'Reminders', icon: BellRing, mobile: true },
   { to: '/app/uploads', label: 'Uploads', icon: FileUp, mobile: true },
+  { to: '/app/settings', label: 'Settings', icon: Settings, mobile: false },
   { to: '/app/privacy', label: 'Privacy', icon: ShieldCheck, mobile: false },
 ];
 
@@ -96,6 +98,13 @@ export function AppLayout() {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-kavo-border bg-white/90 px-4 py-3 backdrop-blur md:hidden">
           <Logo />
           <div className="flex items-center gap-1">
+            <Link
+              to="/app/settings"
+              aria-label="Settings"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-kavo-navy hover:bg-kavo-bg"
+            >
+              <Settings aria-hidden="true" className="h-5 w-5" />
+            </Link>
             <Link
               to="/app/privacy"
               aria-label="Privacy"

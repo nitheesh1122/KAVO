@@ -4,7 +4,7 @@ import { Router, type RequestHandler } from 'express';
 import type { createMeController } from '../controllers/me.js';
 import { validateBody } from '../middleware/validate.js';
 
-/** `/me` routes. Account deletion (`DELETE /me`) lands with the Phase E cascade. */
+/** `/me` routes: privacy text, preferences, onboarding and account deletion. */
 export function meRoutes(
   controller: ReturnType<typeof createMeController>,
   requireAuth: RequestHandler,
@@ -12,6 +12,7 @@ export function meRoutes(
   const router = Router();
   router.use(requireAuth);
   router.get('/privacy', controller.privacy);
+  router.delete('/', controller.deleteAccount);
   router.patch('/prefs', validateBody(updatePrefsRequestSchema), controller.updatePrefs);
   router.post('/onboarding/complete', controller.completeOnboarding);
   return router;

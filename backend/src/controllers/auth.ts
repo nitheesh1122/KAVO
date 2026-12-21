@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
@@ -92,6 +93,18 @@ export function createAuthController(auth: AuthService, env: AuthEnv) {
       await auth.resetPassword(token, password);
       clearSessionCookies(res, env);
       res.status(204).end();
+    }),
+
+    changePassword: handle(async (req, res) => {
+      const { currentPassword, newPassword } = req.body as ChangePasswordRequest;
+      const session = await auth.changePassword(
+        req.auth?.userId ?? '',
+        currentPassword,
+        newPassword,
+        req.get('user-agent'),
+      );
+      setSessionCookies(req, res, session.refresh, false);
+      res.json({ data: { accessToken: session.accessToken } });
     }),
 
     me: handle(async (req, res) => {

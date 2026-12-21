@@ -148,7 +148,10 @@ describe('POST /auth/login', () => {
     const attempts = [];
     for (let i = 0; i < 11; i++) {
       attempts.push(
-        await api().post('/api/v1/auth/login').send({ email: EMAIL, password: 'wrong-123' }),
+        // A different email each time, so only the per-IP limit applies (not the per-account backoff).
+        await api()
+          .post('/api/v1/auth/login')
+          .send({ email: `ip-${i}@example.com`, password: 'wrong-123' }),
       );
     }
     expect(attempts.slice(0, 10).every((r) => r.status === 401)).toBe(true);

@@ -24,19 +24,23 @@ function limiter(limit: number, windowMs: number, extra: Partial<Options> = {}, 
 
 /**
  * Deterministic rate limits (§9.2, Tier A): global 300/min/IP, login 10/min/IP
- * and uploads 10/hour/user. In-memory store — correct for the single-instance
+ * (plus per-account backoff, see loginBackoff.ts), reset emails 5/15 min/IP and
+ * uploads 10/hour/user. In-memory store — correct for the single-instance
  * v1 (§10.1).
  */
 export const RATE_LIMITS = {
   globalPerMinute: 300,
   loginPerMinute: 10,
   uploadsPerHour: 10,
+  /** Reset emails per IP per 15 minutes, so the form can't be used to flood an inbox. */
+  forgotPasswordPer15Min: 5,
 } as const;
 
 export type RateLimits = {
   globalPerMinute: number;
   loginPerMinute: number;
   uploadsPerHour: number;
+  forgotPasswordPer15Min?: number;
 };
 
 export const createGlobalLimiter = (perMinute: number = RATE_LIMITS.globalPerMinute) =>
@@ -51,4 +55,14 @@ export const createUploadLimiter = (perHour: number = RATE_LIMITS.uploadsPerHour
     HOUR_MS,
     { keyGenerator: (req) => `user:${req.auth?.userId ?? 'anonymous'}` },
     'Upload limit reached — try again in an hour',
+  );
+
+export const createForgotPasswordLimiter = (
+  per15Min: number = RATE_LIMITS.forgotPasswordPer15Min,
+) =>
+  limiter(
+    per15Min,
+    15 * MINUTE_MS,
+    {},
+    'Too many reset requests — wait a few minutes and try again',
   );

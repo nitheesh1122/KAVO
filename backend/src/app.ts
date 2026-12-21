@@ -20,6 +20,7 @@ import { CSRF_HEADER } from './middleware/cookies.js';
 import { requireCsrf } from './middleware/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error.js';
 import {
+  createForgotPasswordLimiter,
   createGlobalLimiter,
   createLoginLimiter,
   createUploadLimiter,
@@ -113,9 +114,10 @@ export function createApp(deps: AppDeps): Express {
       createAuthController(authService, env),
       authn,
       createLoginLimiter(limits.loginPerMinute),
+      createForgotPasswordLimiter(limits.forgotPasswordPer15Min),
     ),
   );
-  api.use('/me', meRoutes(createMeController(createMeService()), authn));
+  api.use('/me', meRoutes(createMeController(createMeService(), env), authn));
   api.use(
     '/uploads',
     uploadRoutes(

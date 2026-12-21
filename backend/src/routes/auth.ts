@@ -1,4 +1,5 @@
 import {
+  changePasswordRequestSchema,
   forgotPasswordRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
@@ -13,6 +14,7 @@ export function authRoutes(
   controller: ReturnType<typeof createAuthController>,
   requireAuth: RequestHandler,
   loginLimiter: RequestHandler,
+  forgotLimiter: RequestHandler,
 ): Router {
   const router = Router();
   router.post('/register', validateBody(registerRequestSchema), controller.register);
@@ -21,6 +23,7 @@ export function authRoutes(
   router.post('/logout', controller.logout);
   router.post(
     '/forgot-password',
+    forgotLimiter,
     validateBody(forgotPasswordRequestSchema),
     controller.forgotPassword,
   );
@@ -28,6 +31,12 @@ export function authRoutes(
     '/reset-password',
     validateBody(resetPasswordRequestSchema),
     controller.resetPassword,
+  );
+  router.post(
+    '/change-password',
+    requireAuth,
+    validateBody(changePasswordRequestSchema),
+    controller.changePassword,
   );
   router.get('/me', requireAuth, controller.me);
   return router;

@@ -1,5 +1,6 @@
 export { CATEGORIES, OTHER_CATEGORY } from './constants/categories.js';
 export type { Category } from './constants/categories.js';
+export type { ChangePasswordRequest } from './schemas/auth.js';
 export { ERROR_CODES } from './constants/errorCodes.js';
 export { PASSWORD_DENYLIST } from './constants/passwordDenylist.js';
 export { PRIVACY_NOTICE } from './constants/privacy.js';
@@ -7,6 +8,7 @@ export { STATEMENT_TEMPLATE } from './constants/statementTemplate.js';
 export type { PrivacyNotice } from './constants/privacy.js';
 export {
   emailSchema,
+  changePasswordRequestSchema,
   forgotPasswordRequestSchema,
   loginRequestSchema,
   loginResponseSchema,

@@ -1,7 +1,7 @@
-import { PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
+import { type ChangePasswordRequest, PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { apiRequest } from '../../lib/api';
+import { apiRequest, setAccessToken } from '../../lib/api';
 import { meQueryKey } from '../auth/api';
 import { useSession } from '../auth/sessionContext';
 
@@ -10,6 +10,9 @@ export const accountApi = {
   updatePrefs: (body: UpdatePrefsRequest) =>
     apiRequest<undefined>('/me/prefs', { method: 'PATCH', body }),
   completeOnboarding: () => apiRequest<undefined>('/me/onboarding/complete', { method: 'POST' }),
+  changePassword: (body: ChangePasswordRequest) =>
+    apiRequest<{ accessToken: string }>('/auth/change-password', { method: 'POST', body }),
+  deleteAccount: () => apiRequest<undefined>('/me', { method: 'DELETE' }),
 };
 
 /** True once the signed-in user has accepted the current privacy notice. */
@@ -33,5 +36,34 @@ export function useCompleteOnboarding() {
   return useMutation({
     mutationFn: accountApi.completeOnboarding,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: meQueryKey }),
+  });
+}
+
+/** The `hide amounts` switch: amounts are masked everywhere in the app. */
+export function useUpdatePrefs() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: accountApi.updatePrefs,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meQueryKey }),
+  });
+}
+
+/**
+ * §9.3: every other session is signed out; this one continues with the new
+ * access token (kept in memory only, like every access token).
+ */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: accountApi.changePassword,
+    onSuccess: ({ accessToken }) => setAccessToken(accessToken),
+  });
+}
+
+/** Deletes the account and all its data, then ends the session on this device. */
+export function useDeleteAccount() {
+  const { signOut } = useSession();
+  return useMutation({
+    mutationFn: accountApi.deleteAccount,
+    onSuccess: () => signOut(),
   });
 }

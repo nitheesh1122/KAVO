@@ -82,3 +82,12 @@ export const meResponseSchema = z.object({
   prefs: userPrefsSchema,
   onboarding: z.object({ completedAt: z.iso.datetime().nullable() }),
 });
+
+/** `POST /auth/change-password` (§9.3: a change signs out every other session). */
+export const changePasswordRequestSchema = z
+  .object({ currentPassword: loginPasswordSchema, newPassword: passwordSchema })
+  .refine((b) => b.currentPassword !== b.newPassword, {
+    path: ['newPassword'],
+    message: 'Choose a password different from your current one',
+  });
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;

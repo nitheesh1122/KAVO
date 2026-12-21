@@ -9,6 +9,7 @@ import { DashboardPage } from '../pages/app/DashboardPage';
 import { BudgetsPage } from '../pages/app/BudgetsPage';
 import { PrivacyPage } from '../pages/app/PrivacyPage';
 import { RemindersPage } from '../pages/app/RemindersPage';
+import { SettingsPage } from '../pages/app/SettingsPage';
 import { TransactionsPage } from '../pages/app/TransactionsPage';
 import { UploadsPage } from '../pages/app/UploadsPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
@@ -28,7 +29,7 @@ const UiGalleryPage = import.meta.env.DEV
 
 /**
  * Route map (§8.1). Zones are filled in phase by phase: marketing, auth, the
- * onboarding steps and the app shell with dashboard, transactions, uploads, budgets, reminders and privacy.
+ * onboarding steps and the app shell with dashboard, transactions, uploads, budgets, reminders, settings and privacy.
  */
 export const routes: RouteObject[] = [
   {
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
               { path: 'uploads', element: <UploadsPage /> },
               { path: 'budgets', element: <BudgetsPage /> },
               { path: 'reminders', element: <RemindersPage /> },
+              { path: 'settings', element: <SettingsPage /> },
               { path: 'privacy', element: <PrivacyPage /> },
             ],
           },

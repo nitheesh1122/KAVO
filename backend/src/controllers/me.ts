@@ -1,7 +1,9 @@
 import { PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
 import type { Request, RequestHandler, Response } from 'express';
 
+import type { Env } from '../config/env.js';
 import { AppError } from '../errors.js';
+import { clearSessionCookies } from '../middleware/cookies.js';
 import type { MeService } from '../services/me.js';
 
 const handle =
@@ -17,7 +19,7 @@ function userIdOf(req: Request): string {
   return userId;
 }
 
-export function createMeController(me: MeService) {
+export function createMeController(me: MeService, env: Pick<Env, 'NODE_ENV' | 'COOKIE_DOMAIN'>) {
   return {
     // Exact description of external processing — the same object the UI renders (§9.6).
     privacy: handle(async (_req, res) => {
@@ -26,6 +28,13 @@ export function createMeController(me: MeService) {
 
     updatePrefs: handle(async (req, res) => {
       await me.updatePrefs(userIdOf(req), req.body as UpdatePrefsRequest);
+      res.status(204).end();
+    }),
+
+    /** `DELETE /me` (+CSRF): full cascade, then the session cookies are cleared. */
+    deleteAccount: handle(async (req, res) => {
+      await me.deleteAccount(userIdOf(req));
+      clearSessionCookies(res, env);
       res.status(204).end();
     }),
 
