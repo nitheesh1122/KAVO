@@ -84,6 +84,13 @@ export interface TransactionView {
   isRecurringFlag: boolean;
   /** Next due date (UTC midnight ISO) of a flagged monthly bill. */
   recurringDueDate: string | null;
+  /** Open near-duplicate question (D7): the earlier row this one may repeat. */
+  duplicateOf: {
+    reviewId: string;
+    id: string | null;
+    date: string | null;
+    description: string | null;
+  } | null;
 }
 
 export interface TransactionListMeta {

@@ -205,8 +205,10 @@ export function SettingsPage() {
             <input
               type="checkbox"
               role="switch"
-              // Show the new position while saving, so the switch responds at once.
-              checked={prefs.isPending ? (prefs.variables.hideAmounts ?? hidden) : hidden}
+              // Uncontrolled so it flips the instant it is clicked; the key resyncs it
+              // with the saved preference whenever that changes.
+              key={String(hidden)}
+              defaultChecked={hidden}
               disabled={prefs.isPending}
               onChange={(event) => prefs.mutate({ hideAmounts: event.target.checked })}
               className="mt-1 h-5 w-5 shrink-0 accent-kavo-emerald-ink"

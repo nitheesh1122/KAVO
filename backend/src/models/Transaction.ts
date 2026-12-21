@@ -23,6 +23,8 @@ const transactionSchema = new Schema(
     category: { type: String, enum: CATEGORIES, required: true, default: 'Other' },
     categorySource: { type: String, enum: CATEGORY_SOURCES, required: true },
     categoryConfidence: { type: Number, min: 0, max: 1, default: null },
+    /** The category Jev chose, kept when the user later changes it (correction-rate KPI). */
+    jevCategory: { type: String, enum: [...CATEGORIES, null], default: null },
     reviewStatus: { type: String, enum: REVIEW_STATUSES, required: true, default: 'none' },
     dedupeHash: { type: String, required: true },
     isRecurringFlag: { type: Boolean, required: true, default: false },

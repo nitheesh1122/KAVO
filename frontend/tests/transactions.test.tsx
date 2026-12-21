@@ -25,6 +25,7 @@ function txn(overrides: Partial<TransactionView> = {}): TransactionView {
     reviewStatus: 'pending',
     isRecurringFlag: false,
     recurringDueDate: null,
+    duplicateOf: null,
     review: {
       id: 'r1',
       reason: 'LOW_CONFIDENCE',

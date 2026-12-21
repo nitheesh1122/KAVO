@@ -25,6 +25,7 @@ import { ownMerchantKey } from './ingest/merchantKey.js';
 import { normalizeRows } from './ingest/normalize.js';
 import { headerFingerprint, parseStatement } from './ingest/parseCsv.js';
 import { loadCategorizeContext } from './categorizeContext.js';
+import { createDuplicateService } from './duplicates.js';
 import type { DecisionLayer, DecisionStats } from './jev/decisionLayer.js';
 
 export interface UploadedFile {
@@ -91,7 +92,7 @@ function addStats(batch: BatchDoc, stats: DecisionStats) {
 }
 
 export interface UploadServiceDeps {
-  decisionLayer: Pick<DecisionLayer, 'mapColumns' | 'categorizeRows'>;
+  decisionLayer: Pick<DecisionLayer, 'mapColumns' | 'categorizeRows' | 'checkDuplicates'>;
   logger: Logger;
   /** Schedules `processBatch` (the in-process queue in production; inline in tests). */
   enqueue: (batchId: string) => void;
@@ -100,6 +101,7 @@ export interface UploadServiceDeps {
 
 export function createUploadService(deps: UploadServiceDeps) {
   const { decisionLayer, logger, enqueue } = deps;
+  const duplicates = createDuplicateService({ decisionLayer, logger });
 
   async function pauseForConfirmation(
     batch: BatchDoc,
@@ -274,6 +276,7 @@ export function createUploadService(deps: UploadServiceDeps) {
           kind: decision.kind,
           category: decision.category.category,
           categorySource: unavailable ? ('import' as const) : ('jev' as const),
+          jevCategory: unavailable ? null : decision.category.category,
           categoryConfidence: decision.category.confidence,
           reviewStatus: decision.category.review ? ('pending' as const) : ('none' as const),
           dedupeHash: row.hash,
@@ -326,6 +329,16 @@ export function createUploadService(deps: UploadServiceDeps) {
       batch.finishedAt = new Date();
       await batch.save();
       await UploadStaging.deleteOne({ batchId: batch._id });
+
+      // 8. Near-duplicate sweep (D7). Its failure never undoes a finished import.
+      try {
+        await duplicates.checkBatch(batch._id);
+      } catch (err) {
+        logger.error(
+          { batchId, err: err instanceof Error ? err.message : 'unknown' },
+          'near-duplicate check failed',
+        );
+      }
     } catch (err) {
       // Never leave a batch stuck in `processing` after an unexpected error.
       logger.error(

@@ -14,6 +14,7 @@ import { createJevClient, type JevClient, JevUnavailableError } from './client.j
 import type { JevConfig } from './config.js';
 import {
   applyCategory,
+  applyDuplicate,
   applyKind,
   applyMerchant,
   applyReminder,
@@ -30,6 +31,8 @@ import { maskSampleCell, PrivacyViolationError } from './privacy.js';
 import {
   budgetQuestionIds,
   budgetQuestions,
+  duplicateQuestionId,
+  duplicateQuestions,
   mappingQuestions,
   NO_COLUMN,
   PRIORITY_CRITERIA,
@@ -116,6 +119,12 @@ export interface ReminderInput {
   pastOffsets: readonly (number | null)[];
 }
 
+/** D7 input: a new row and its same-amount candidates (descriptions and day gaps only). */
+export interface DuplicateCheckInput {
+  description: string;
+  candidates: readonly { description: string; dayGap: number }[];
+}
+
 export interface CategorizeContext {
   /** Up to 20 of the user's existing merchant keys (D3 options). */
   existingMerchantKeys: readonly string[];
@@ -184,6 +193,9 @@ function reminderState(r: ReminderInput) {
     pastTiming: r.pastOffsets.length === 0 ? ['no earlier cycles'] : r.pastOffsets.map(timingText),
   };
 }
+
+const gapText = (days: number) =>
+  days === 0 ? 'same day' : days === 1 ? '1 day apart' : `${days} days apart`;
 
 const newStats = (): DecisionStats => ({ calls: 0, cacheHits: 0, costUsd: 0, degraded: false });
 
@@ -415,6 +427,50 @@ export function createDecisionLayer(deps: Deps) {
             SEVERITY_CRITERIA,
           );
         }),
+        stats,
+      };
+    },
+
+    /**
+     * D7 — one call for a batch's near-duplicate candidates. A null entry means
+     * not judged a duplicate (or no answer); `unavailable` means the check must
+     * be retried later — no pair is ever flagged or dismissed without Jev.
+     */
+    async checkDuplicates(
+      checks: readonly DuplicateCheckInput[],
+    ): Promise<{ matches: (number | null)[]; unavailable: boolean; stats: DecisionStats }> {
+      const stats = newStats();
+      if (checks.length === 0) return { matches: [], unavailable: false, stats };
+      let result: DecideResult;
+      try {
+        result = await decide({
+          source: 'job',
+          questions: duplicateQuestions(checks.map((c) => c.candidates.length)),
+          state: {
+            duplicateChecks: checks.map((c) => ({
+              description: c.description,
+              candidates: c.candidates.map((k) => ({
+                description: k.description,
+                gap: gapText(k.dayGap),
+              })),
+            })),
+          },
+        });
+      } catch (err) {
+        if (!isUnavailable(err)) throw err;
+        logger.warn({ reason: err.name, checks: checks.length }, 'duplicate check unavailable');
+        return {
+          matches: checks.map(() => null),
+          unavailable: true,
+          stats: { ...stats, degraded: true },
+        };
+      }
+      record(stats, result);
+      return {
+        matches: checks.map((c, i) =>
+          applyDuplicate(result.answers[duplicateQuestionId(i)], c.candidates.length),
+        ),
+        unavailable: false,
         stats,
       };
     },

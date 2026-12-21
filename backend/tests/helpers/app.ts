@@ -47,7 +47,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
   });
   /** Waits until every queued upload job has finished. */
   const drain = () => queue.onIdle();
-  return { app, env, mailer, uploads, drain };
+  return { app, env, mailer, uploads, drain, enqueue: queue.enqueue };
 }
 
 export interface ParsedCookie {

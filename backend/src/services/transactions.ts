@@ -34,6 +34,7 @@ async function findOwned(userId: string, id: string) {
 
 interface LeanTxn {
   _id: Types.ObjectId;
+  userId?: Types.ObjectId;
   batchId: Types.ObjectId;
   date: Date;
   description: string;
@@ -56,7 +57,11 @@ interface LeanReview {
   candidates: { value: string; probability?: number | null }[];
 }
 
-function toView(t: LeanTxn, review?: LeanReview): TransactionView {
+function toView(
+  t: LeanTxn,
+  review?: LeanReview,
+  duplicateOf: TransactionView['duplicateOf'] = null,
+): TransactionView {
   return {
     id: String(t._id),
     batchId: String(t.batchId),
@@ -83,6 +88,7 @@ function toView(t: LeanTxn, review?: LeanReview): TransactionView {
             })),
           }
         : null,
+    duplicateOf: t.reviewStatus === 'pending' ? duplicateOf : null,
   };
 }
 
@@ -92,8 +98,37 @@ async function withReviews(rows: LeanTxn[]): Promise<TransactionView[]> {
     pendingIds.length === 0
       ? []
       : await ReviewItem.find({ transactionId: { $in: pendingIds }, status: 'pending' }).lean();
-  const byTxn = new Map(reviews.map((r) => [String(r.transactionId), r as LeanReview]));
-  return rows.map((r) => toView(r, byTxn.get(String(r._id))));
+  // Category questions and near-duplicate questions are shown separately.
+  const byTxn = new Map(
+    reviews
+      .filter((r) => r.type === 'category')
+      .map((r) => [String(r.transactionId), r as LeanReview]),
+  );
+  const dupes = reviews.filter((r) => r.type === 'duplicate');
+  const owner = rows[0]?.userId;
+  const otherIds = dupes
+    .map((d) => d.candidates[0]?.value)
+    .filter((id): id is string => typeof id === 'string' && isValidObjectId(id));
+  const others =
+    owner && otherIds.length > 0
+      ? await Transaction.find({ _id: { $in: otherIds }, userId: owner }).lean()
+      : [];
+  const otherById = new Map(others.map((o) => [String(o._id), o]));
+  const dupByTxn = new Map(
+    dupes.map((d) => {
+      const other = otherById.get(d.candidates[0]?.value ?? '');
+      return [
+        String(d.transactionId),
+        {
+          reviewId: String(d._id),
+          id: other ? String(other._id) : null,
+          date: other?.date.toISOString() ?? null,
+          description: other?.description ?? null,
+        },
+      ];
+    }),
+  );
+  return rows.map((r) => toView(r, byTxn.get(String(r._id)), dupByTxn.get(String(r._id)) ?? null));
 }
 
 /** Opaque cursor over the list order (date desc, _id desc). */
@@ -120,12 +155,16 @@ export async function setUserCategory(txn: TxnDoc, category: Category): Promise<
   txn.category = category;
   txn.categorySource = 'user';
   txn.categoryConfidence = null;
-  if (txn.reviewStatus === 'pending') txn.reviewStatus = 'resolved';
-  await txn.save();
   await ReviewItem.updateMany(
     { transactionId: txn._id, type: 'category', status: 'pending' },
     { $set: { status: 'resolved', resolution: { value: category, by: 'user', at: new Date() } } },
   );
+  // Still pending only while another question (for example a near-duplicate) is open.
+  if (txn.reviewStatus === 'pending') {
+    const stillOpen = await ReviewItem.exists({ transactionId: txn._id, status: 'pending' });
+    if (!stillOpen) txn.reviewStatus = 'resolved';
+  }
+  await txn.save();
 }
 
 export function createTransactionService(deps: {

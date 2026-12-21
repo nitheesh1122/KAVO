@@ -16,6 +16,7 @@ import { useSession } from '../../features/auth/sessionContext';
 import { cn } from '../../lib/cn';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/toastContext';
+import { JevStatusBanner } from './JevStatusBanner';
 import { Logo } from './Logo';
 
 interface NavItem {
@@ -119,6 +120,7 @@ export function AppLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-10 md:pt-10">
+          <JevStatusBanner />
           <Outlet />
         </main>
 

@@ -104,6 +104,8 @@ export interface ScriptedJevOptions {
   mappings: Map<string, Record<string, string>>;
   /** D5 confidence for every severity answer (default 0.9 → a fresh label). */
   severityConfidence?: number;
+  /** Monthly cost cap for the breaker (default 100 USD, effectively unlimited). */
+  monthlyBudgetUsd?: number;
   /** D1 confidence for every field (default 0.95 → auto). */
   mappingConfidence?: number;
 }
@@ -153,7 +155,29 @@ export function scriptedJev(options: ScriptedJevOptions) {
     const daysUntil = (dueIn: string) =>
       dueIn === 'due today' ? 0 : dueIn === 'due tomorrow' ? 1 : firstNumber(dueIn);
 
+    const dupChecks =
+      (body.state.duplicateChecks as {
+        description: string;
+        candidates: { description: string }[];
+      }[]) ?? [];
+    const words = (text: string) =>
+      text
+        .replace(/[\d/|_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+
     for (const id of Object.keys(body.questions)) {
+      const dup = /^duplicate_(\d+)$/.exec(id);
+      if (dup) {
+        // Test stand-in: the same payment when the words match once numbers are removed.
+        const check = dupChecks[Number(dup[1])];
+        const k =
+          check?.candidates.findIndex((c) => words(c.description) === words(check.description)) ??
+          -1;
+        answers[id] = k >= 0 ? choice(`c${k}`, 0.95) : choice('none', 0.9);
+        continue;
+      }
       const phaseD = /^(severity|will_exceed|due_soon|priority)_(\d+)$/.exec(id);
       if (phaseD) {
         const [, q, n] = phaseD;
@@ -224,7 +248,7 @@ export function scriptedJev(options: ScriptedJevOptions) {
     }),
     cache: memoryCache(),
     telemetry: memoryTelemetry(),
-    breaker: createBreaker({ monthlyBudgetUsd: 100 }),
+    breaker: createBreaker({ monthlyBudgetUsd: options.monthlyBudgetUsd ?? 100 }),
   });
   return { layer, requests };
 }

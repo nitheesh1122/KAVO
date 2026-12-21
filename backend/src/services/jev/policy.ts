@@ -229,3 +229,21 @@ export function applyReminder<P extends string>(
     priority: level === null ? null : (priorities[level] ?? null),
   };
 }
+
+/**
+ * D7: a near-duplicate review item only when Jev names a candidate at ≥0.8.
+ * Kept stricter than other cutoffs because false alarms are the watch risk of
+ * decision 18. Returns the candidate index, or null.
+ */
+export const DUPLICATE_CUTOFF = 0.8;
+
+export function applyDuplicate(
+  answer: JevAnswer | undefined,
+  candidateCount: number,
+): number | null {
+  if (answer?.type !== 'choice' || answer.confidence < DUPLICATE_CUTOFF) return null;
+  const match = /^c(\d+)$/.exec(answer.choice);
+  if (!match) return null;
+  const index = Number(match[1]);
+  return index < candidateCount ? index : null;
+}

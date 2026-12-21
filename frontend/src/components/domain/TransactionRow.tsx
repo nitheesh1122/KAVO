@@ -1,5 +1,5 @@
 import type { Category, TransactionView } from '@kavo/shared';
-import { BellRing, Check, ClipboardCheck, Pencil, Trash2 } from 'lucide-react';
+import { BellRing, Check, ClipboardCheck, Copy, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -76,6 +76,37 @@ export function TransactionRow({
         </div>
         <CurrencyText amountMinor={txn.amountMinor} hidden={hideAmounts} className="shrink-0" />
       </div>
+
+      {txn.duplicateOf && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-input bg-kavo-amber-tint px-3 py-2">
+          <Copy aria-hidden="true" className="h-4 w-4 shrink-0 text-kavo-amber-ink" />
+          <span className="min-w-0 flex-1 text-sm text-kavo-amber-ink">
+            <span className="font-semibold">Possible duplicate</span> of
+            {txn.duplicateOf.description ? ` “${txn.duplicateOf.description}”` : ' an earlier row'}
+            {txn.duplicateOf.date ? ` on ${formatDate(txn.duplicateOf.date)}` : ''}.
+          </span>
+          <Button
+            variant="secondary"
+            className="h-8 px-3"
+            disabled={busy}
+            onClick={() =>
+              txn.duplicateOf && resolve.mutate({ id: txn.duplicateOf.reviewId, value: 'keep' })
+            }
+          >
+            Keep both
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-8 px-3 text-kavo-coral-ink"
+            disabled={busy}
+            onClick={() =>
+              txn.duplicateOf && resolve.mutate({ id: txn.duplicateOf.reviewId, value: 'delete' })
+            }
+          >
+            Delete this one
+          </Button>
+        </div>
+      )}
 
       {txn.review && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-input bg-kavo-amber-tint px-3 py-2">

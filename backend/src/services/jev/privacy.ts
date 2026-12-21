@@ -33,6 +33,10 @@ export const ALLOWED_STATE_KEYS: ReadonlySet<string> = new Set([
   'dueIn',
   'paidThisCycle',
   'pastTiming',
+  // D7 near-duplicates: descriptions and day gaps only — never the amount.
+  'duplicateChecks',
+  'candidates',
+  'gap',
 ]);
 
 const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[^\s@]+/;

@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { connectDb } from './config/db.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { scheduleMetricsJob } from './jobs/metrics.js';
 import { scheduleRetryJob } from './jobs/retryPending.js';
 import { createUploadQueue, recoverStaleBatches } from './jobs/uploadQueue.js';
 import { createConsoleMailer } from './services/email.js';
@@ -49,3 +50,6 @@ if (recovered > 0) logger.info({ recovered }, 'requeued unfinished upload batche
 
 // §10.1: rows left undecided during an outage are re-asked every 15 minutes.
 scheduleRetryJob(createRetryService({ decisionLayer, logger }), logger);
+
+// §10.3: the correction-rate KPI, once a day.
+scheduleMetricsJob(logger);

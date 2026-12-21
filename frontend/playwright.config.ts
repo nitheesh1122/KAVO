@@ -12,7 +12,8 @@ export default defineConfig({
   // many workers signing up at once queue behind each other and time out locally.
   ...(process.env.CI ? {} : { workers: 4 }),
   // Sign-up and reset run bcrypt at the production cost (12) more than once per step.
-  expect: { timeout: 10_000 },
+  expect: { timeout: 20_000 },
+  timeout: 90_000,
   // `github` turns failures into check-run annotations, readable without log access.
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {

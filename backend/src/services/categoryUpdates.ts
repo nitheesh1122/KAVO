@@ -31,6 +31,7 @@ export async function applyJevCategory(
         ...extra,
         category: action.category,
         categorySource: 'jev',
+        jevCategory: action.category,
         categoryConfidence: action.confidence,
         reviewStatus: action.review ? 'pending' : 'none',
       },

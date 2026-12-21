@@ -257,3 +257,44 @@ export function reminderQuestions(count: number): Record<string, JevQuestion> {
   }
   return out;
 }
+
+/**
+ * D7 — near-duplicate judgment (plan §2, decision 18). Code finds candidates
+ * (same amount, within two days, different text); Jev decides whether the new
+ * row is the same real payment as one of them. State `duplicateChecks[i]` holds
+ * descriptions and day gaps only — the amount being equal is the reason it was
+ * asked, and the amount itself is never sent.
+ */
+export const NOT_A_DUPLICATE = 'none';
+
+export const duplicateOption = (k: number) => `c${k}`;
+
+export function duplicateQuestionId(i: number) {
+  return `duplicate_${i}`;
+}
+
+export function duplicateQuestions(
+  candidateCounts: readonly number[],
+): Record<string, JevQuestion> {
+  const out: Record<string, JevQuestion> = {};
+  candidateCounts.forEach((count, i) => {
+    const criteria: Record<string, string> = {};
+    for (let k = 0; k < count; k++) {
+      criteria[duplicateOption(k)] =
+        `The same real payment as duplicateChecks[${i}].candidates[${k}], recorded twice.`;
+    }
+    criteria[NOT_A_DUPLICATE] = 'A separate payment that only happens to have the same amount.';
+    out[duplicateQuestionId(i)] = {
+      type: 'choice',
+      instructions:
+        `Answer for duplicateChecks[${i}] only. A new bank-statement line has exactly the same ` +
+        'amount as one or more earlier lines a day or two apart, but different description text. ' +
+        'Is it the same payment recorded twice (for example the same transfer exported by two ' +
+        'statements with different wording or reference numbers), or a genuinely separate payment ' +
+        '(for example two similar purchases)? Choose none unless the descriptions clearly refer to ' +
+        'the same payment.',
+      criteria,
+    };
+  });
+  return out;
+}

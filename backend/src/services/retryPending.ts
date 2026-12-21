@@ -6,6 +6,7 @@ import { Transaction } from '../models/Transaction.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { loadCategorizeContext } from './categorizeContext.js';
 import { applyJevCategory } from './categoryUpdates.js';
+import { createDuplicateService } from './duplicates.js';
 import type { DecisionLayer } from './jev/decisionLayer.js';
 
 export interface RetryResult {
@@ -29,13 +30,14 @@ const UNDECIDED = { categorySource: 'import', reviewStatus: 'pending' } as const
  * review — there is no fallback (AGENTS.md rule 9).
  */
 export function createRetryService(deps: {
-  decisionLayer: Pick<DecisionLayer, 'categorizeRows' | 'breakerStatus'>;
+  decisionLayer: Pick<DecisionLayer, 'categorizeRows' | 'breakerStatus' | 'checkDuplicates'>;
   logger: Logger;
   /** Rows handled per run, oldest first, so one run's cost stays bounded. */
   maxRowsPerRun?: number;
 }) {
   const { decisionLayer, logger } = deps;
   const maxRows = deps.maxRowsPerRun ?? 500;
+  const duplicates = createDuplicateService({ decisionLayer, logger });
 
   /** Recomputes a batch's review count and degraded flag from what is stored now. */
   async function refreshBatch(
@@ -120,6 +122,14 @@ export function createRetryService(deps: {
     }
 
     if (result.attempted > 0) logger.info({ ...result }, 'retried undecided transactions');
+
+    // Near-duplicate checks owed by batches imported while Jev was unavailable (D7).
+    const owed = await UploadBatch.find({ duplicateCheckPending: true }, { _id: 1 })
+      .sort({ _id: 1 })
+      .limit(10)
+      .lean();
+    for (const batch of owed) await duplicates.checkBatch(batch._id);
+    if (owed.length > 0) logger.info({ batches: owed.length }, 'ran owed duplicate checks');
     return result;
   }
 

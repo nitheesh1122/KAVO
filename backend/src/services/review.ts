@@ -18,6 +18,17 @@ async function findOwned(userId: string, id: string) {
 const notPending = () =>
   new AppError('VALIDATION_FAILED', 409, 'This item has already been reviewed');
 
+/** Marks a row reviewed once none of its review items is still open (`reviewStatus` mirrors them). */
+async function settleRow(userId: string, transactionId: Types.ObjectId) {
+  const stillOpen = await ReviewItem.exists({ transactionId, status: 'pending' });
+  if (!stillOpen) {
+    await Transaction.updateOne(
+      { _id: transactionId, userId, reviewStatus: 'pending' },
+      { $set: { reviewStatus: 'resolved' } },
+    );
+  }
+}
+
 /** The review queue (§5.6, decision 6): category, mapping and duplicate items. */
 export function createReviewService() {
   return {
@@ -97,14 +108,18 @@ export function createReviewService() {
         if (value !== 'keep' && value !== 'delete') {
           throw new AppError('VALIDATION_FAILED', 400, 'Choose keep or delete');
         }
-        if (value === 'delete' && item.transactionId) {
+        item.status = 'resolved';
+        item.resolution = { value, by: 'user', at: new Date() };
+        await item.save();
+        if (!item.transactionId) return;
+        if (value === 'delete') {
+          // The row goes, and with it any other open questions about it.
           await Transaction.deleteOne({ _id: item.transactionId, userId });
-        } else if (item.transactionId) {
-          await Transaction.updateOne(
-            { _id: item.transactionId, userId, reviewStatus: 'pending' },
-            { $set: { reviewStatus: 'resolved' } },
-          );
+          await ReviewItem.deleteMany({ transactionId: item.transactionId, status: 'pending' });
+        } else {
+          await settleRow(userId, item.transactionId);
         }
+        return;
       }
       item.status = 'resolved';
       item.resolution = { value, by: 'user', at: new Date() };
@@ -117,18 +132,7 @@ export function createReviewService() {
       if (item.status !== 'pending') throw notPending();
       item.status = 'dismissed';
       await item.save();
-      if (item.transactionId) {
-        const stillOpen = await ReviewItem.exists({
-          transactionId: item.transactionId,
-          status: 'pending',
-        });
-        if (!stillOpen) {
-          await Transaction.updateOne(
-            { _id: item.transactionId, userId, reviewStatus: 'pending' },
-            { $set: { reviewStatus: 'resolved' } },
-          );
-        }
-      }
+      if (item.transactionId) await settleRow(userId, item.transactionId);
     },
   };
 }

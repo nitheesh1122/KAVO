@@ -2,7 +2,12 @@ import { REMINDER_PRIORITIES, SEVERITY_LABELS } from '@kavo/shared';
 import { describe, expect, it } from 'vitest';
 
 import { addMonths, daysBetween, dayInMonth } from '../../src/services/calendar.js';
-import { applyReminder, applySeverity, scoreLevel } from '../../src/services/jev/policy.js';
+import {
+  applyDuplicate,
+  applyReminder,
+  applySeverity,
+  scoreLevel,
+} from '../../src/services/jev/policy.js';
 import { PRIORITY_CRITERIA, SEVERITY_CRITERIA } from '../../src/services/jev/questions.js';
 import type { JevAnswer } from '../../src/services/jev/types.js';
 
@@ -88,5 +93,22 @@ describe('calendar helpers', () => {
   it('counts whole days between UTC dates', () => {
     expect(daysBetween(d('2026-12-01'), d('2026-12-04'))).toBe(3);
     expect(daysBetween(d('2026-12-04'), d('2026-12-01'))).toBe(-3);
+  });
+});
+
+describe('applyDuplicate (D7)', () => {
+  const choiceAnswer = (choice: string, confidence: number): JevAnswer => ({
+    type: 'choice',
+    choice,
+    confidence,
+    probabilities: { [choice]: confidence },
+  });
+
+  it('flags only a named candidate at ≥0.8', () => {
+    expect(applyDuplicate(choiceAnswer('c1', 0.9), 2)).toBe(1);
+    expect(applyDuplicate(choiceAnswer('c1', 0.79), 2)).toBeNull();
+    expect(applyDuplicate(choiceAnswer('none', 0.99), 2)).toBeNull();
+    expect(applyDuplicate(choiceAnswer('c5', 0.99), 2)).toBeNull();
+    expect(applyDuplicate(undefined, 2)).toBeNull();
   });
 });
