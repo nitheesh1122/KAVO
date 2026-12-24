@@ -103,7 +103,7 @@ describe('retry job', () => {
     const edited = await Transaction.findOneAndUpdate(
       { userId: s.userId },
       { $set: { category: 'Travel', categorySource: 'user', reviewStatus: 'resolved' } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
 
     const jev = scriptedJev({ mappings: new Map() });
