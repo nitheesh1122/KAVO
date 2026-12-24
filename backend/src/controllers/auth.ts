@@ -5,7 +5,7 @@ import type {
   RegisterRequest,
   ResetPasswordRequest,
 } from '@kavo/shared';
-import type { Request, RequestHandler, Response } from 'express';
+import type { Request, Response } from 'express';
 
 import type { Env } from '../config/env.js';
 import { AppError } from '../errors.js';
@@ -16,17 +16,11 @@ import {
   setCsrfCookie,
   setRefreshCookie,
 } from '../middleware/cookies.js';
-import type { AuthService, IssuedRefresh } from '../services/auth.js';
+import { type AuthService, type IssuedRefresh, RefreshSupersededError } from '../services/auth.js';
 import { issueCsrfToken, isValidCsrfToken } from '../services/tokens.js';
+import { handle } from './http.js';
 
 type AuthEnv = Pick<Env, 'NODE_ENV' | 'COOKIE_DOMAIN' | 'CSRF_SECRET'>;
-
-/** Wraps an async handler so rejections reach the error middleware. */
-const handle =
-  (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
-  (req, res, next) => {
-    fn(req, res).catch(next);
-  };
 
 function readCookie(req: Request, name: string): string | undefined {
   const value = (req.cookies as Record<string, unknown> | undefined)?.[name];
@@ -58,7 +52,7 @@ export function createAuthController(auth: AuthService, env: AuthEnv) {
 
     login: handle(async (req, res) => {
       const { email, password } = req.body as LoginRequest;
-      const session = await auth.login(email, password, req.get('user-agent'));
+      const session = await auth.login(email, password, req.get('user-agent'), req.ip ?? '');
       setSessionCookies(req, res, session.refresh, true);
       res.json({ data: { accessToken: session.accessToken, hasUploads: session.hasUploads } });
     }),
@@ -71,7 +65,9 @@ export function createAuthController(auth: AuthService, env: AuthEnv) {
         setSessionCookies(req, res, session.refresh, false);
         res.json({ data: { accessToken: session.accessToken } });
       } catch (err) {
-        clearSessionCookies(res, env);
+        // A parallel refresh from another tab (AUTH-1) must not wipe the successor
+        // cookie that the winning request has just set.
+        if (!(err instanceof RefreshSupersededError)) clearSessionCookies(res, env);
         throw err;
       }
     }),

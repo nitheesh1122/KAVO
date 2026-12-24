@@ -29,13 +29,18 @@ export function safeEqual(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/**
+ * Signs an access JWT. `authVersion` (ACC-1) is the user's session generation:
+ * it changes on password change/reset, so tokens issued before stop working.
+ */
 export async function signAccessToken(
   secret: string,
   userId: string,
   ttlMs: number,
+  authVersion = 0,
 ): Promise<string> {
   const nowSec = Math.floor(Date.now() / 1000);
-  return new SignJWT({})
+  return new SignJWT({ ver: authVersion })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setJti(randomUUID())
@@ -46,19 +51,35 @@ export async function signAccessToken(
     .sign(new TextEncoder().encode(secret));
 }
 
-/** Returns the user id, or `null` for any invalid, expired or tampered token. */
-export async function verifyAccessToken(secret: string, token: string): Promise<string | null> {
+export interface AccessClaims {
+  userId: string;
+  /** Session generation the token was issued for (0 for tokens without the claim). */
+  authVersion: number;
+}
+
+/** Returns the claims, or `null` for any invalid, expired or tampered token. */
+export async function verifyAccessClaims(
+  secret: string,
+  token: string,
+): Promise<AccessClaims | null> {
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       algorithms: ['HS256'],
       issuer: ISSUER,
       audience: AUDIENCE,
     });
-    return typeof payload.sub === 'string' ? payload.sub : null;
+    if (typeof payload.sub !== 'string') return null;
+    const ver = payload.ver;
+    return { userId: payload.sub, authVersion: Number.isSafeInteger(ver) ? Number(ver) : 0 };
   } catch (err) {
     if (err instanceof joseErrors.JOSEError) return null;
     throw err;
   }
+}
+
+/** Returns the user id, or `null` for any invalid, expired or tampered token. */
+export async function verifyAccessToken(secret: string, token: string): Promise<string | null> {
+  return (await verifyAccessClaims(secret, token))?.userId ?? null;
 }
 
 /** Signed double-submit CSRF token: `nonce.hmac(nonce)` (§9.3, decision 11). */

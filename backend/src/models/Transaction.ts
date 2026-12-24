@@ -29,6 +29,12 @@ const transactionSchema = new Schema(
     dedupeHash: { type: String, required: true },
     isRecurringFlag: { type: Boolean, required: true, default: false },
     recurringDueDate: { type: Date, default: null },
+    /**
+     * Retry bookkeeping for undecided rows (REL-1, DECISIONS.md A26): how often the
+     * retry job asked without getting a decision, and when it may ask again.
+     */
+    decisionAttempts: { type: Number, default: 0 },
+    nextDecisionAt: { type: Date, default: null },
   },
   { timestamps: true, strict: 'throw' },
 );
@@ -39,6 +45,23 @@ transactionSchema.index({ userId: 1, reviewStatus: 1 });
 transactionSchema.index({ userId: 1, merchantKey: 1 });
 transactionSchema.index({ userId: 1, dedupeHash: 1 }, { unique: true });
 transactionSchema.index({ userId: 1, kind: 1, date: -1 });
+// PERF-1: rows of one upload (onboarding confirm screen, D7 sweep, retry bookkeeping).
+transactionSchema.index({ userId: 1, batchId: 1 });
+// PERF-1: the user's latest corrections, fed back as D2 examples.
+transactionSchema.index({ userId: 1, categorySource: 1, updatedAt: -1 });
+// PERF-1: the retry job's queue of undecided rows, oldest first, across all users.
+transactionSchema.index(
+  { createdAt: 1 },
+  {
+    name: 'undecided_queue',
+    partialFilterExpression: { categorySource: 'import', reviewStatus: 'pending' },
+  },
+);
+// PERF-1: the daily correction-rate KPI over Jev-decided rows.
+transactionSchema.index(
+  { createdAt: 1 },
+  { name: 'jev_decided_by_created', partialFilterExpression: { jevCategory: { $type: 'string' } } },
+);
 
 export type TransactionAttrs = InferSchemaType<typeof transactionSchema>;
 export const Transaction = model('Transaction', transactionSchema);

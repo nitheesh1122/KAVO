@@ -1,4 +1,5 @@
 import type { UpdatePrefsRequest } from '@kavo/shared';
+import bcrypt from 'bcryptjs';
 import { isValidObjectId } from 'mongoose';
 
 import { AppError } from '../errors.js';
@@ -10,11 +11,12 @@ import { Transaction } from '../models/Transaction.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { UploadStaging } from '../models/UploadStaging.js';
 import { User } from '../models/User.js';
+import type { SessionValidator } from './sessions.js';
 
 const signedOut = () => new AppError('AUTH_REQUIRED', 401, 'Sign in to continue');
 
 /** Account-level state of the signed-in user (DECISIONS.md A15, A16). */
-export function createMeService() {
+export function createMeService(options: { sessions?: SessionValidator } = {}) {
   return {
     /** Applies only the fields present; the schema already restricts the values. */
     async updatePrefs(userId: string, input: UpdatePrefsRequest): Promise<void> {
@@ -56,11 +58,21 @@ export function createMeService() {
      * §3 flow F / §9.6: deletes the account and everything that belongs to it.
      * Sessions go first so no request can use them mid-deletion; the user row
      * goes last so a retry after a partial failure still finds the account.
-     * `jevcache` and `jevdecisions` hold no user id or identity (only a digest
-     * of what was asked), so nothing there points back to the person.
+     * `jevcache` and `jevdecisions` hold no user id or identity: telemetry keeps
+     * a digest of what was asked and only answer types and confidences
+     * (PRIV-2). The cache keeps answers for at most 30 days, keyed by a hash
+     * of masked input, and expires on its own TTL.
      */
-    async deleteAccount(userId: string): Promise<void> {
+    async deleteAccount(userId: string, currentPassword: string): Promise<void> {
       if (!isValidObjectId(userId)) throw signedOut();
+      // SEC-5: an irreversible deletion re-checks the password, not just the session.
+      const user = await User.findById(userId, { passwordHash: 1 }).lean();
+      if (!user) throw signedOut();
+      if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+        throw new AppError('INVALID_CREDENTIALS', 400, 'Your password is incorrect', {
+          fields: [{ path: 'currentPassword', message: 'Your password is incorrect' }],
+        });
+      }
       const owner = { userId };
       await RefreshToken.deleteMany(owner);
       await EmailToken.deleteMany(owner);
@@ -70,6 +82,8 @@ export function createMeService() {
       await Budget.deleteMany(owner);
       await UploadBatch.deleteMany(owner);
       const removed = await User.deleteOne({ _id: userId });
+      // ACC-1: outstanding access tokens stop working now, not when they expire.
+      options.sessions?.forget(userId);
       if (removed.deletedCount === 0) throw signedOut();
     },
   };

@@ -4,6 +4,7 @@ import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/config/logger.js';
 import { createUploadQueue } from '../../src/jobs/uploadQueue.js';
 import type { RateLimits } from '../../src/middleware/rateLimit.js';
+import { createBackgroundTasks } from '../../src/services/background.js';
 import { createMemoryMailer } from '../../src/services/email.js';
 import { createDecisionLayer, type DecisionLayer } from '../../src/services/jev/decisionLayer.js';
 import { createUploadService } from '../../src/services/upload.js';
@@ -20,6 +21,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const env = testEnv(options.env);
   const logger = createLogger('silent');
   const mailer = createMemoryMailer();
+  const background = createBackgroundTasks(logger);
   const decisionLayer =
     options.decisionLayer ??
     createDecisionLayer({
@@ -43,11 +45,17 @@ export function buildTestApp(options: TestAppOptions = {}) {
     mailer,
     decisionLayer,
     uploads,
+    background,
     ...(options.rateLimits ? { rateLimits: options.rateLimits } : {}),
   });
-  /** Waits until every queued upload job has finished. */
-  const drain = () => queue.onIdle();
-  return { app, env, mailer, uploads, drain, enqueue: queue.enqueue };
+  /** Waits until every queued upload job and background task (reset emails) has finished. */
+  const drain = async () => {
+    await queue.onIdle();
+    await background.idle();
+  };
+  /** Waits for background tasks only, such as the reset email after forgot-password. */
+  const settle = () => background.idle();
+  return { app, env, mailer, uploads, drain, settle, enqueue: queue.enqueue };
 }
 
 export interface ParsedCookie {

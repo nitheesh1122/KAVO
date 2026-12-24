@@ -130,7 +130,11 @@ describe('drill: job crashed mid-batch', () => {
     expect(await Transaction.countDocuments({ batchId: id })).toBe(ROWS);
 
     // Simulate a crash after the rows were written but before the batch was closed.
-    await UploadBatch.updateOne({ _id: id }, { $set: { status: 'processing' } });
+    // The crashed worker's heartbeat stopped long ago (SCAL-1).
+    await UploadBatch.updateOne(
+      { _id: id },
+      { $set: { status: 'processing', startedAt: new Date(0), heartbeatAt: new Date(0) } },
+    );
     const requeued = await recoverStaleBatches(ctx.enqueue);
     expect(requeued).toBeGreaterThanOrEqual(1);
     await ctx.drain();
@@ -209,5 +213,122 @@ describe('near-duplicates (D7)', () => {
     await createRetryService({ decisionLayer: up.layer, logger }).runOnce();
     expect((await UploadBatch.findById(second).lean())?.duplicateCheckPending).toBe(false);
     expect(await ReviewItem.countDocuments({ type: 'duplicate', status: 'pending' })).toBe(1);
+  });
+});
+
+describe('drill: crash between upload writes (UPL-1)', () => {
+  it('a re-run counts its own rows as imported and restores missing review items', async () => {
+    const ctx = buildTestApp();
+    const s = await signInNewUser(ctx.app);
+    const id = await upload(ctx, s);
+    const pending = await Transaction.countDocuments({ batchId: id, reviewStatus: 'pending' });
+    expect(pending).toBe(ROWS); // Jev unavailable: every row waits in review
+
+    // Simulate a crash after the rows were inserted but before their review
+    // items and the batch were written.
+    await ReviewItem.deleteMany({ batchId: id });
+    await UploadBatch.updateOne(
+      { _id: id },
+      {
+        $set: {
+          status: 'processing',
+          startedAt: new Date(0),
+          heartbeatAt: new Date(0),
+          counts: { total: 0, imported: 0, duplicates: 0, failed: 0 },
+        },
+      },
+    );
+    // Staging is gone once a batch finishes; restore it as it was mid-run.
+    const { UploadStaging } = await import('../../src/models/UploadStaging.js');
+    const { parseStatement } = await import('../../src/services/ingest/parseCsv.js');
+    const parsed = parseStatement(sample(FILE).buffer.toString('utf8'));
+    if (!parsed.ok) throw new Error('sample did not parse');
+    await UploadStaging.create({
+      batchId: id,
+      userId: s.userId,
+      chunk: 0,
+      headers: parsed.headers,
+      rows: parsed.rows,
+    });
+
+    await recoverStaleBatches(ctx.enqueue);
+    await ctx.drain();
+
+    const batch = await UploadBatch.findById(id).lean();
+    expect(batch?.status).toBe('done');
+    expect(batch?.counts).toMatchObject({ imported: ROWS, duplicates: 0 });
+    expect(await Transaction.countDocuments({ userId: s.userId })).toBe(ROWS);
+    expect(
+      await ReviewItem.countDocuments({ batchId: id, type: 'category', status: 'pending' }),
+    ).toBe(ROWS);
+    expect(batch?.decisionStats?.reviewCount).toBe(ROWS);
+  });
+
+  it('an unexpected failure after inserting rolls the batch back instead of half-importing', async () => {
+    const { vi } = await import('vitest');
+    const ctx = buildTestApp();
+    const s = await signInNewUser(ctx.app);
+    const spy = vi
+      .spyOn(ReviewItem, 'insertMany')
+      .mockRejectedValueOnce(new Error('connection reset'));
+    try {
+      const res = await request(ctx.app)
+        .post('/api/v1/uploads')
+        .set(s.headers)
+        .attach('file', sample(FILE).buffer, { filename: FILE, contentType: 'text/csv' });
+      const id = res.body.data.batchId as string;
+      await ctx.drain();
+      const status = (await UploadBatch.findById(id).lean())?.status;
+      if (status === 'needs_confirmation') {
+        await request(ctx.app)
+          .post(`/api/v1/uploads/${id}/mapping`)
+          .set(s.headers)
+          .send({ mapping: sample(FILE).entry.mapping, dateFormat: 'DD/MM/YYYY' });
+        await ctx.drain();
+      }
+      const batch = await UploadBatch.findById(id).lean();
+      expect(batch).toMatchObject({ status: 'failed', failureCode: 'PROCESSING_ERROR' });
+      expect(await Transaction.countDocuments({ userId: s.userId })).toBe(0);
+      expect(await ReviewItem.countDocuments({ batchId: id })).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('drill: account deleted while its upload is processing (ACC-1)', () => {
+  it('leaves no transactions behind for the deleted account', async () => {
+    const { User } = await import('../../src/models/User.js');
+    const base = buildLayer([]).layer;
+    let userToDelete = '';
+    const layer = {
+      ...base,
+      // The account is deleted while categorisation is in flight.
+      categorizeRows: async (...args: Parameters<typeof base.categorizeRows>) => {
+        await User.deleteOne({ _id: userToDelete });
+        await UploadBatch.deleteMany({ userId: userToDelete });
+        return base.categorizeRows(...args);
+      },
+    } as typeof base;
+    const ctx = buildTestApp({ decisionLayer: layer });
+    const s = await signInNewUser(ctx.app);
+    userToDelete = s.userId;
+    const res = await request(ctx.app)
+      .post('/api/v1/uploads')
+      .set(s.headers)
+      .attach('file', sample(FILE).buffer, { filename: FILE, contentType: 'text/csv' });
+    expect(res.status).toBe(202);
+    await ctx.drain();
+    // The batch may have paused for its mapping before categorisation; confirm via the service.
+    const id = res.body.data.batchId as string;
+    if (await UploadBatch.exists({ _id: id, status: 'needs_confirmation' })) {
+      await ctx.uploads.confirmMapping(s.userId, id, {
+        mapping: sample(FILE).entry.mapping,
+        dateFormat: 'DD/MM/YYYY',
+      });
+      await ctx.drain();
+    }
+    expect(await Transaction.countDocuments({ userId: s.userId })).toBe(0);
+    expect(await ReviewItem.countDocuments({ userId: s.userId })).toBe(0);
   });
 });

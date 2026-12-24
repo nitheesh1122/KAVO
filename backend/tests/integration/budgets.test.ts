@@ -244,3 +244,22 @@ describe('GET /budgets/status', () => {
     }
   });
 });
+
+describe('status reads (PERF-3)', () => {
+  it('does not rewrite an unchanged severity label on every read', async () => {
+    const { Budget } = await import('../../src/models/Budget.js');
+    const jev = scriptedJev({ mappings: new Map() });
+    const ctx = buildTestApp({ decisionLayer: jev.layer });
+    const s = await signInNewUser(ctx.app);
+    await seedOctober(s.userId);
+    await createBudget(ctx, s, 'Food & Dining', 10000);
+
+    await status(ctx, s);
+    const first = (await Budget.findOne({ userId: s.userId }).lean())?.lastSeverity?.at;
+    expect(first).toBeInstanceOf(Date);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await status(ctx, s);
+    const second = (await Budget.findOne({ userId: s.userId }).lean())?.lastSeverity?.at;
+    expect(second?.getTime()).toBe(first?.getTime());
+  });
+});

@@ -15,6 +15,7 @@ import { RefreshToken } from '../../src/models/RefreshToken.js';
 import { UploadBatch } from '../../src/models/UploadBatch.js';
 import { User } from '../../src/models/User.js';
 import { sha256 } from '../../src/services/tokens.js';
+import { REFRESH_REUSE_GRACE_MS } from '../../src/services/auth.js';
 import { buildTestApp, getCookie } from '../helpers/app.js';
 import { useTestDb } from '../helpers/db.js';
 
@@ -232,6 +233,11 @@ describe('POST /auth/refresh', () => {
     const { refresh } = await signIn();
     const first = await refreshWith(refresh);
     const rotated = getCookie(first, REFRESH_COOKIE)?.value ?? '';
+    // Outside the parallel-tab grace window (AUTH-1), reuse is theft.
+    await RefreshToken.updateMany(
+      { rotatedAt: { $ne: null } },
+      { $set: { rotatedAt: new Date(Date.now() - REFRESH_REUSE_GRACE_MS - 1000) } },
+    );
 
     const replay = await refreshWith(refresh);
     expect(replay.status).toBe(401);
@@ -247,6 +253,31 @@ describe('POST /auth/refresh', () => {
     const { refresh } = await signIn();
     const results = await Promise.all([refreshWith(refresh), refreshWith(refresh)]);
     expect(results.filter((r) => r.status === 200).length).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps the session when a second tab refreshes with the token just rotated (AUTH-1)', async () => {
+    const { refresh } = await signIn();
+    const winner = await refreshWith(refresh);
+    expect(winner.status).toBe(200);
+    const successor = getCookie(winner, REFRESH_COOKIE)?.value ?? '';
+
+    // The slower tab arrives with the old cookie a moment later.
+    const loser = await refreshWith(refresh);
+    expect(loser.status).toBe(401);
+    expect(code(loser.body)).toBe('TOKEN_INVALID');
+    // Its response leaves the browser's (new) cookie alone…
+    expect(getCookie(loser, REFRESH_COOKIE)).toBeUndefined();
+    // …and the family is intact, so the tab's retry with that cookie succeeds.
+    expect((await refreshWith(successor)).status).toBe(200);
+  });
+
+  it('survives two truly simultaneous refreshes without revoking the family', async () => {
+    const { refresh } = await signIn();
+    const results = await Promise.all([refreshWith(refresh), refreshWith(refresh)]);
+    const ok = results.find((r) => r.status === 200);
+    if (!ok) throw new Error('neither parallel refresh succeeded');
+    const successor = getCookie(ok, REFRESH_COOKIE)?.value ?? '';
+    expect((await refreshWith(successor)).status).toBe(200);
   });
 
   it('rejects a missing, unknown or expired token', async () => {
@@ -321,6 +352,12 @@ describe('POST /auth/logout and CSRF', () => {
 });
 
 describe('password reset', () => {
+  // The reset email is sent in the background (SEC-6); wait for it first.
+  const forgot = async (email = EMAIL) => {
+    const res = await api().post('/api/v1/auth/forgot-password').send({ email });
+    await ctx.settle();
+    return res;
+  };
   const resetToken = () => {
     const text = ctx.mailer.outbox.at(-1)?.text ?? '';
     return /#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
@@ -328,10 +365,8 @@ describe('password reset', () => {
 
   it('answers 202 for known and unknown emails alike, mailing only real users', async () => {
     await register();
-    const known = await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
-    const unknown = await api()
-      .post('/api/v1/auth/forgot-password')
-      .send({ email: 'nobody@example.com' });
+    const known = await forgot();
+    const unknown = await forgot('nobody@example.com');
 
     expect(known.status).toBe(202);
     expect(unknown.status).toBe(202);
@@ -342,7 +377,7 @@ describe('password reset', () => {
 
   it('puts the token in the URL fragment and stores only its hash', async () => {
     await register();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
     const token = resetToken();
 
     expect(ctx.mailer.outbox[0]?.text).toContain(`http://localhost:5173/reset-password#token=`);
@@ -353,7 +388,7 @@ describe('password reset', () => {
 
   it('sets the new password, revokes every session and is single-use', async () => {
     const s = await signIn();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
     const token = resetToken();
 
     const res = await api()
@@ -380,7 +415,7 @@ describe('password reset', () => {
 
   it('rejects an expired token', async () => {
     await register();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
     await EmailToken.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
 
     const res = await api()
@@ -392,9 +427,9 @@ describe('password reset', () => {
 
   it('invalidates an earlier link when a new one is requested', async () => {
     await register();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
     const first = resetToken();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
 
     const res = await api()
       .post('/api/v1/auth/reset-password')
@@ -404,7 +439,7 @@ describe('password reset', () => {
 
   it('applies the password policy to the new password', async () => {
     await register();
-    await api().post('/api/v1/auth/forgot-password').send({ email: EMAIL });
+    await forgot();
     const res = await api()
       .post('/api/v1/auth/reset-password')
       .send({ token: resetToken(), password: 'short' });

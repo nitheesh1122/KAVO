@@ -90,15 +90,38 @@ async function send(path: string, { method = 'GET', body }: RequestOptions): Pro
 
 let refreshing: Promise<boolean> | null = null;
 
+/** Web Locks name shared by every tab of this origin. */
+const REFRESH_LOCK = 'kavo-refresh';
+
 /**
- * Exchanges the refresh cookie for a new access token. Concurrent callers share
- * one request: refresh tokens rotate, and a second parallel use would be
- * treated as reuse and revoke the session.
+ * Runs `fn` while holding a cross-tab lock where the browser supports Web
+ * Locks, so two tabs never present the same refresh cookie at once. Without
+ * the API (older browsers, jsdom) it runs `fn` directly.
+ */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  if (!locks || typeof locks.request !== 'function') return fn();
+  return locks.request(REFRESH_LOCK, fn) as Promise<T>;
+}
+
+async function attemptRefresh(): Promise<Response> {
+  const res = await send('/auth/refresh', { method: 'POST' });
+  // A refresh that lost a race with another tab is answered 401 with the
+  // cookies left in place (§9.3 grace window, decision A26): the browser now
+  // holds the winner's rotated cookie, so one retry picks the session up.
+  if (res.status === 401) return send('/auth/refresh', { method: 'POST' });
+  return res;
+}
+
+/**
+ * Exchanges the refresh cookie for a new access token. Concurrent callers in
+ * this tab share one request, and tabs are serialised through a Web Lock:
+ * refresh tokens rotate, and a stale parallel use is rejected by the server.
  */
 export function refreshSession(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const res = await send('/auth/refresh', { method: 'POST' });
+      const res = await withRefreshLock(attemptRefresh);
       if (!res.ok) {
         setAccessToken(null);
         return false;

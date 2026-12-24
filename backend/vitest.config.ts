@@ -9,5 +9,15 @@ export default defineConfig({
     // file-level parallelism is capped and slow auth-heavy tests get headroom.
     maxWorkers: 4,
     testTimeout: 60_000,
+    // TEST-2: `npm run test:coverage`. The v8 provider package
+    // (@vitest/coverage-v8, same version as vitest) is not installed yet —
+    // adding it is a dependency change that needs approval.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/server.ts'],
+      reporter: ['text-summary', 'html'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/Button';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { ApiError } from '../../lib/api';
 import { usePrivacyAccepted } from '../account/api';
+import { invalidateMoneyQueries } from '../transactions/api';
 import { isInProgress, uploadKeys, useBatch, useCreateUpload } from './api';
 import { describeFailure } from './copy';
 
@@ -49,9 +50,11 @@ export function UploadFlow({
 
   const status = batch.data?.status;
   useEffect(() => {
-    // A batch leaving the queue changes the history list.
+    // A batch leaving the queue changes the history list — and, once rows are
+    // imported, every money view (queries are cached for a while, PERF-3).
     if (status && !isInProgress(status)) {
       void queryClient.invalidateQueries({ queryKey: uploadKeys.list() });
+      if (status === 'done') void invalidateMoneyQueries(queryClient);
     }
   }, [status, queryClient]);
 

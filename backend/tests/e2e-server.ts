@@ -11,6 +11,7 @@ import { createApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
 import { createUploadQueue } from '../src/jobs/uploadQueue.js';
+import { createBackgroundTasks } from '../src/services/background.js';
 import { createMemoryMailer } from '../src/services/email.js';
 import { createDecisionLayer } from '../src/services/jev/decisionLayer.js';
 import { createUploadService } from '../src/services/upload.js';
@@ -47,7 +48,10 @@ const uploads = createUploadService({
 queueRef.enqueue = createUploadQueue(uploads.processBatch, logger).enqueue;
 
 const server = express();
-server.get('/__e2e/outbox', (req, res) => {
+// Reset emails are sent in the background (SEC-6): the outbox waits for them.
+const background = createBackgroundTasks(logger);
+server.get('/__e2e/outbox', async (req, res) => {
+  await background.idle();
   const to = typeof req.query.to === 'string' ? req.query.to.toLowerCase() : undefined;
   res.json({ data: mailer.outbox.filter((m) => !to || m.to === to) });
 });
@@ -58,6 +62,7 @@ server.use(
     mailer,
     decisionLayer,
     uploads,
+    background,
     // The suite signs in far more than 10×/min from one IP; the real limit is
     // covered by the integration tests (tests/integration/auth.test.ts).
     rateLimits: {
@@ -65,6 +70,8 @@ server.use(
       loginPerMinute: 10_000,
       uploadsPerHour: 10_000,
       forgotPasswordPer15Min: 10_000,
+      registerPerMinute: 10_000,
+      credentialPerMinute: 10_000,
     },
   }),
 );

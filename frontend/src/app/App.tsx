@@ -7,7 +7,12 @@ import { routes } from './routes';
 const router = createBrowserRouter(routes);
 
 export function App() {
-  const [queryClient] = useState(() => new QueryClient());
+  // PERF-3: data stays fresh for 30 s, so moving between pages reuses it
+  // instead of refetching on every mount. Mutations invalidate what they
+  // change, which refetches immediately regardless of this window.
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } }),
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

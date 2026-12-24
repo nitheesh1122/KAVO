@@ -15,6 +15,7 @@ import { Transaction } from '../models/Transaction.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { loadCategorizeContext } from './categorizeContext.js';
 import { applyJevCategory } from './categoryUpdates.js';
+import { mapWithConcurrency } from './concurrency.js';
 import type { DecisionLayer } from './jev/decisionLayer.js';
 
 const notFound = () => new AppError('NOT_FOUND', 404, 'Transaction not found');
@@ -298,15 +299,18 @@ export function createTransactionService(deps: {
         },
       );
 
-      let affected = 0;
-      let answered = 0;
-      for (const [i, row] of rows.entries()) {
+      // PERF-4: independent per-row writes, a bounded number in flight at once.
+      const answeredRows = rows.flatMap((row, i) => {
         const action = decisions[i]?.category;
-        if (!action || action.review === 'JEV_UNAVAILABLE') continue;
-        answered += 1;
-        const landed = await applyJevCategory(row, action, {});
-        if (landed && action.category !== row.category) affected += 1;
-      }
+        return action && action.review !== 'JEV_UNAVAILABLE' ? [{ row, action }] : [];
+      });
+      const landed = await mapWithConcurrency(answeredRows, 16, ({ row, action }) =>
+        applyJevCategory(row, action, {}),
+      );
+      const answered = answeredRows.length;
+      const affected = answeredRows.filter(
+        ({ row, action }, i) => landed[i] && action.category !== row.category,
+      ).length;
       if (stats.degraded) logger.warn({ rows: rows.length }, 'apply-similar partly unavailable');
       return { affected, considered: rows.length, degraded: answered === 0 && stats.degraded };
     },

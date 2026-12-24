@@ -55,8 +55,8 @@ export {
   MAPPING_FIELDS,
   ROW_ERROR_CODES,
 } from './schemas/upload.js';
-export { updatePrefsRequestSchema } from './schemas/me.js';
-export type { UpdatePrefsRequest } from './schemas/me.js';
+export { deleteAccountRequestSchema, updatePrefsRequestSchema } from './schemas/me.js';
+export type { DeleteAccountRequest, UpdatePrefsRequest } from './schemas/me.js';
 export {
   batchRowsQuerySchema,
   confirmMappingRequestSchema,

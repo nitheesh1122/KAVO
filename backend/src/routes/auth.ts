@@ -15,9 +15,16 @@ export function authRoutes(
   requireAuth: RequestHandler,
   loginLimiter: RequestHandler,
   forgotLimiter: RequestHandler,
+  registerLimiter: RequestHandler,
+  credentialLimiter: RequestHandler,
 ): Router {
   const router = Router();
-  router.post('/register', validateBody(registerRequestSchema), controller.register);
+  router.post(
+    '/register',
+    registerLimiter,
+    validateBody(registerRequestSchema),
+    controller.register,
+  );
   router.post('/login', loginLimiter, validateBody(loginRequestSchema), controller.login);
   router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
@@ -29,12 +36,14 @@ export function authRoutes(
   );
   router.post(
     '/reset-password',
+    credentialLimiter,
     validateBody(resetPasswordRequestSchema),
     controller.resetPassword,
   );
   router.post(
     '/change-password',
     requireAuth,
+    credentialLimiter,
     validateBody(changePasswordRequestSchema),
     controller.changePassword,
   );

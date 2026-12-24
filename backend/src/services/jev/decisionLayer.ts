@@ -7,7 +7,7 @@ import {
   type SeverityLabel,
 } from '@kavo/shared';
 
-import type { Logger } from '../../config/logger.js';
+import { type Logger, safeError } from '../../config/logger.js';
 import { type Breaker, type BreakerStatus, createBreaker, JevBreakerOpenError } from './breaker.js';
 import { type JevAnswerCache, cacheKey, createJevCache } from './cache.js';
 import { createJevClient, type JevClient, JevUnavailableError } from './client.js';
@@ -20,14 +20,16 @@ import {
   applyReminder,
   applySeverity,
   BATCHING,
-  type CategoryAction,
-  type Kind,
-  type MappingBand,
   mappingBand,
   type ReminderAction,
   type SeverityAction,
 } from './policy.js';
-import { maskSampleCell, PrivacyViolationError } from './privacy.js';
+import {
+  findPrivacyViolations,
+  maskDescription,
+  maskSampleCell,
+  PrivacyViolationError,
+} from './privacy.js';
 import {
   budgetQuestionIds,
   budgetQuestions,
@@ -42,96 +44,23 @@ import {
   rowQuestions,
   SEVERITY_CRITERIA,
 } from './questions.js';
+import type {
+  BudgetInput,
+  CategorizeContext,
+  DecideRequest,
+  DecideResult,
+  DecisionStats,
+  DuplicateCheckInput,
+  MappingDecision,
+  ReminderInput,
+  RowDecision,
+  RowInput,
+} from './decisionTypes.js';
+import { budgetState, gapText, kindLabel, reminderState } from './decisionState.js';
 import { createTelemetry, type Telemetry } from './telemetry.js';
-import type { JevAnswers, JevQuestions, JevState } from './types.js';
 
 export { JevBreakerOpenError, JevUnavailableError, PrivacyViolationError };
-
-export interface DecideRequest {
-  source: 'app' | 'job';
-  questions: JevQuestions;
-  state: JevState;
-  /**
-   * Caches the answer under this key instead of the full request. D1 uses the
-   * header fingerprint so every upload of the same bank layout is free (§10.2).
-   */
-  cacheKey?: string;
-}
-
-export interface DecideResult {
-  answers: JevAnswers;
-  fromCache: boolean;
-  costUsd: number;
-}
-
-/** Usage counters a batch accumulates into `decisionStats` (§5.4). */
-export interface DecisionStats {
-  calls: number;
-  cacheHits: number;
-  costUsd: number;
-  degraded: boolean;
-}
-
-export type MappingDecision =
-  | {
-      status: 'answered';
-      /** Field → header, for every field Jev placed in a column. */
-      suggestion: Partial<Record<MappingField, string>>;
-      confidence: Partial<Record<MappingField, number>>;
-      band: MappingBand;
-      stats: DecisionStats;
-    }
-  | { status: 'unavailable'; stats: DecisionStats };
-
-export interface RowInput {
-  description: string;
-  structuralKind: 'income' | 'expense';
-  /** The row's own merchant key, used unless D3 matches an existing one. */
-  ownMerchantKey: string;
-}
-
-export interface RowDecision {
-  category: CategoryAction;
-  kind: Kind;
-  merchantKey: string;
-}
-
-/** D5 input per budget: ratios and day counts only (decision 14). */
-export interface BudgetInput {
-  category: string;
-  /** Whole percent of the limit used. */
-  usedPct: number;
-  daysElapsed: number;
-  daysInMonth: number;
-  /** Percent of the limit the month would end at, at the current pace. */
-  pacePct: number;
-  /** Percent of the current limit spent in each of the previous months, most recent first. */
-  previousPcts: readonly number[];
-}
-
-/** D6 input per flagged bill: no amounts. */
-export interface ReminderInput {
-  description: string;
-  category: string;
-  daysUntilDue: number;
-  paidThisCycle: boolean;
-  /** Days early (negative) or late (positive) for recent cycles, most recent first; null = no payment found. */
-  pastOffsets: readonly (number | null)[];
-}
-
-/** D7 input: a new row and its same-amount candidates (descriptions and day gaps only). */
-export interface DuplicateCheckInput {
-  description: string;
-  candidates: readonly { description: string; dayGap: number }[];
-}
-
-export interface CategorizeContext {
-  /** Up to 20 of the user's existing merchant keys (D3 options). */
-  existingMerchantKeys: readonly string[];
-  /** Up to 3 recent user corrections, fed back as examples (P6). */
-  examples: readonly { description: string; category: string }[];
-  hasDebitCreditColumns: boolean;
-}
+export type * from './decisionTypes.js';
 
 interface Deps {
   config: JevConfig;
@@ -151,56 +80,13 @@ function isUnavailable(err: unknown): err is Error {
   );
 }
 
-/** Percentages are rounded to the nearest 5 before they leave, so they are coarse ratios. */
-const roundTo5 = (n: number) => Math.round(n / 5) * 5;
-const pctText = (n: number) => `${roundTo5(n)}% of the monthly limit`;
-
-function budgetState(b: BudgetInput) {
-  return {
-    category: b.category,
-    used: `${pctText(b.usedPct)} used`,
-    monthProgress: `${b.daysElapsed} of ${b.daysInMonth} days of the month have passed`,
-    pace: `at this pace the month would end at about ${pctText(b.pacePct)}`,
-    previousMonths:
-      b.previousPcts.length === 0
-        ? ['no earlier months with this budget']
-        : b.previousPcts.map((p, i) => `${i + 1} month(s) ago: ${pctText(p)}`),
-  };
-}
-
-function dueText(days: number): string {
-  if (days === 0) return 'due today';
-  return days === 1 ? 'due tomorrow' : `due in ${days} days`;
-}
-
-function timingText(offset: number | null, i: number): string {
-  const when = `${i + 1} cycle(s) ago`;
-  if (offset === null) return `${when}: no payment found`;
-  if (offset === 0) return `${when}: paid on the due date`;
-  return offset < 0
-    ? `${when}: paid ${-offset} day(s) early`
-    : `${when}: paid ${offset} day(s) late`;
-}
-
-function reminderState(r: ReminderInput) {
-  return {
-    description: r.description,
-    category: r.category,
-    dueIn: dueText(r.daysUntilDue),
-    paidThisCycle: r.paidThisCycle
-      ? 'a payment to this merchant has already posted this cycle'
-      : 'no payment to this merchant has posted yet this cycle',
-    pastTiming: r.pastOffsets.length === 0 ? ['no earlier cycles'] : r.pastOffsets.map(timingText),
-  };
-}
-
-const gapText = (days: number) =>
-  days === 0 ? 'same day' : days === 1 ? '1 day apart' : `${days} days apart`;
-
 const newStats = (): DecisionStats => ({ calls: 0, cacheHits: 0, costUsd: 0, degraded: false });
 
-const kindLabel = (kind: 'income' | 'expense') =>
-  kind === 'income' ? 'likely income' : 'likely expense';
+/** Lowest confidence of a D1 answer set; null when there is none (EDGE-1). */
+export function lowestConfidence(confidence: Partial<Record<string, number>>): number | null {
+  const values = Object.values(confidence).filter((v): v is number => typeof v === 'number');
+  return values.length === 0 ? null : Math.min(...values);
+}
 
 function unmade(row: RowInput): RowDecision {
   return {
@@ -267,10 +153,7 @@ export function createDecisionLayer(deps: Deps) {
         usage: result.usage,
       }),
     ]).catch((err: unknown) => {
-      logger.warn(
-        { err: err instanceof Error ? err.message : 'unknown' },
-        'jev bookkeeping failed',
-      );
+      logger.warn({ err: safeError(err) }, 'jev bookkeeping failed');
     });
 
     return { answers: result.answers, fromCache: false, costUsd: result.usage.costUsd };
@@ -289,6 +172,14 @@ export function createDecisionLayer(deps: Deps) {
 
     /** Restores this month's spend into the breaker after a restart. */
     async init(): Promise<void> {
+      if (breaker) breaker.seedSpend(await telemetry.monthSpendUsd());
+    },
+
+    /**
+     * SCAL-1: re-reads the month's spend from telemetry, which records every
+     * instance's calls, so the cost cap holds for the fleet, not per process.
+     */
+    async syncSpend(): Promise<void> {
       if (breaker) breaker.seedSpend(await telemetry.monthSpendUsd());
     },
 
@@ -356,41 +247,73 @@ export function createDecisionLayer(deps: Deps) {
       const decisions: RowDecision[] = [];
       const existing = context.existingMerchantKeys.slice(0, 20);
 
+      const examples = context.examples
+        .slice(0, 3)
+        .map((e) => ({ description: maskDescription(e.description), category: e.category }));
+
       for (let start = 0; start < rows.length; start += BATCHING.rowsPerCall) {
         const chunk = rows.slice(start, start + BATCHING.rowsPerCall);
-        let result: DecideResult;
-        try {
-          result = await decide({
-            source: 'job',
-            questions: rowQuestions(chunk.length, existing),
-            state: {
-              transactions: chunk.map((r) => ({
-                description: r.description,
-                kindLabel: kindLabel(r.structuralKind),
-              })),
-              existingMerchantKeys: [...existing],
-              examples: context.examples
-                .slice(0, 3)
-                .map((e) => ({ description: e.description, category: e.category })),
-              hasDebitCreditColumns: context.hasDebitCreditColumns,
-            },
-          });
-        } catch (err) {
-          if (!isUnavailable(err)) throw err;
-          logger.warn({ reason: err.name, rows: chunk.length }, 'categorisation unavailable');
-          stats.degraded = true;
-          decisions.push(...chunk.map(unmade));
-          continue;
-        }
-        record(stats, result);
-        chunk.forEach((row, i) => {
-          const ids = rowQuestionIds(i);
-          decisions.push({
-            category: applyCategory(result.answers[ids.category]),
-            kind: applyKind(row.structuralKind, result.answers[ids.kind]),
-            merchantKey: applyMerchant(result.answers[ids.merchant], existing, row.ownMerchantKey),
-          });
+        const chunkDecisions: (RowDecision | undefined)[] = new Array(chunk.length);
+
+        // REL-1: a row whose masked state would still be refused by the privacy
+        // guard is left unmade on its own, so it can never fail its whole chunk.
+        const sendable: { index: number; row: RowInput; description: string }[] = [];
+        chunk.forEach((row, index) => {
+          const description = maskDescription(row.description);
+          if (findPrivacyViolations({ description }).length > 0) {
+            chunkDecisions[index] = unmade(row);
+            stats.degraded = true;
+          } else {
+            sendable.push({ index, row, description });
+          }
         });
+        if (sendable.length < chunk.length) {
+          logger.warn(
+            { rows: chunk.length - sendable.length },
+            'rows withheld from categorisation by the privacy guard',
+          );
+        }
+
+        if (sendable.length > 0) {
+          let result: DecideResult | null = null;
+          try {
+            result = await decide({
+              source: 'job',
+              questions: rowQuestions(sendable.length, existing),
+              state: {
+                transactions: sendable.map((s) => ({
+                  description: s.description,
+                  kindLabel: kindLabel(s.row.structuralKind),
+                })),
+                existingMerchantKeys: [...existing],
+                examples,
+                hasDebitCreditColumns: context.hasDebitCreditColumns,
+              },
+            });
+          } catch (err) {
+            if (!isUnavailable(err)) throw err;
+            logger.warn({ reason: err.name, rows: sendable.length }, 'categorisation unavailable');
+            stats.degraded = true;
+          }
+          if (result) record(stats, result);
+          sendable.forEach((s, i) => {
+            if (!result) {
+              chunkDecisions[s.index] = unmade(s.row);
+              return;
+            }
+            const ids = rowQuestionIds(i);
+            chunkDecisions[s.index] = {
+              category: applyCategory(result.answers[ids.category]),
+              kind: applyKind(s.row.structuralKind, result.answers[ids.kind]),
+              merchantKey: applyMerchant(
+                result.answers[ids.merchant],
+                existing,
+                s.row.ownMerchantKey,
+              ),
+            };
+          });
+        }
+        chunk.forEach((row, i) => decisions.push(chunkDecisions[i] ?? unmade(row)));
       }
       return { decisions, stats };
     },
@@ -448,9 +371,9 @@ export function createDecisionLayer(deps: Deps) {
           questions: duplicateQuestions(checks.map((c) => c.candidates.length)),
           state: {
             duplicateChecks: checks.map((c) => ({
-              description: c.description,
+              description: maskDescription(c.description),
               candidates: c.candidates.map((k) => ({
-                description: k.description,
+                description: maskDescription(k.description),
                 gap: gapText(k.dayGap),
               })),
             })),

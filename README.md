@@ -130,10 +130,12 @@ All versions are pinned exactly; `package-lock.json` is committed and CI install
 - **`overrides.vite`** in the root `package.json` forces the single Vite 7 version across the
   tree. Without it, npm resolves Vitest's `vite` peer range to Vite 8, whose optional devtools
   peers send npm's resolver into a crash (`Cannot read properties of null (reading 'edgesOut')`).
-- **Known audit findings:** Tailwind CSS v3 depends on `braces`, `micromatch`, `chokidar`,
-  `fast-glob`, `postcss-nested` and `postcss-selector-parser` versions with open advisories
-  (DoS/ReDoS class), and no Tailwind v3 release resolves them. They are build-time
-  dev dependencies only and never ship in the API or the browser bundle. CI blocks on high
-  advisories in runtime dependencies (`npm audit --omit=dev`) and reports the full audit
-  without blocking. Moving to Tailwind v4 would clear them but changes the approved stack, so
-  it needs a `docs/DECISIONS.md` entry first.
+- **Audit status (2026-12-23):** `npm audit` reports no advisories, including dev
+  dependencies (Vite 7.3.8, ESLint 10.17, `mongodb-memory-server` 12). CI blocks on high
+  advisories in runtime dependencies and on critical ones anywhere, and reports other
+  dev-dependency advisories as warnings. Tailwind CSS v3's build-time packages have had
+  DoS/ReDoS-class advisories with no v3 fix before; if they return, moving to Tailwind v4
+  changes the approved stack and needs a `docs/DECISIONS.md` entry first.
+- **Test MongoDB version:** `backend/package.json` pins the `mongodb-memory-server` binary to
+  MongoDB 8.2.6 (`config.mongodbMemoryServer.version`), so upgrading the package doesn't change
+  the server tests run against or trigger a new download.

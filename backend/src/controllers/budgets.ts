@@ -3,27 +3,11 @@ import {
   type CreateBudgetRequest,
   type UpdateBudgetRequest,
 } from '@kavo/shared';
-import type { Request, RequestHandler, Response } from 'express';
 
-import { AppError } from '../errors.js';
 import { parseQuery } from '../middleware/validate.js';
 import type { BudgetService } from '../services/budgets.js';
 import type { ReminderService } from '../services/reminders.js';
-
-const handle =
-  (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
-  (req, res, next) => {
-    fn(req, res).catch(next);
-  };
-
-/** `userId` always comes from the verified JWT, never from the request (§9.2). */
-function userIdOf(req: Request): string {
-  const userId = req.auth?.userId;
-  if (!userId) throw new AppError('AUTH_REQUIRED', 401, 'Sign in to continue');
-  return userId;
-}
-
-const idParam = (req: Request) => String(req.params.id ?? '');
+import { handle, idParam, userIdOf } from './http.js';
 
 export function createBudgetsController(budgets: BudgetService) {
   return {

@@ -4,7 +4,12 @@ import type {
   TransactionView,
   UpdateTransactionRequest,
 } from '@kavo/shared';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { apiEnvelope, apiRequest } from '../../lib/api';
 import type { TransactionFilters } from './filters';
@@ -49,19 +54,23 @@ export function useTransactions(filters: TransactionFilters) {
 }
 
 /**
- * Any change to a transaction can move totals, review counts and batch rows,
- * so every query derived from transactions is refreshed.
+ * Any change to a transaction can move totals, review counts, budget ratings,
+ * bill matches and batch rows, so every query derived from transactions is
+ * refreshed. Only queries on screen refetch; the rest are just marked stale.
  */
+export function invalidateMoneyQueries(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    queryClient.invalidateQueries({ queryKey: ['uploads'] }),
+    queryClient.invalidateQueries({ queryKey: ['budgets'] }),
+    queryClient.invalidateQueries({ queryKey: ['reminders'] }),
+  ]);
+}
+
 function useInvalidateMoney() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      queryClient.invalidateQueries({ queryKey: ['uploads'] }),
-      queryClient.invalidateQueries({ queryKey: ['budgets'] }),
-      queryClient.invalidateQueries({ queryKey: ['reminders'] }),
-    ]);
+  return () => invalidateMoneyQueries(queryClient);
 }
 
 export function useUpdateTransaction() {

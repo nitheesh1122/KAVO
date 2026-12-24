@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 
 import { Transaction } from '../models/Transaction.js';
 import { addMonths, DAY_MS, daysBetween, utcDay } from './calendar.js';
+import { groupBy } from './concurrency.js';
 import type { DecisionLayer, ReminderInput } from './jev/decisionLayer.js';
 
 /** Earlier cycles whose payment timing D6 sees. */
@@ -40,63 +41,69 @@ export function createReminderService(deps: {
         .sort({ date: 1 })
         .lean();
 
-      const rows = await Promise.all(
-        flagged.map(async (txn) => {
-          const stored = txn.recurringDueDate as Date;
-          const anchorDay = stored.getUTCDate();
-          let next = utcDay(stored);
-          for (let k = 1; next < today; k++) next = addMonths(stored, k, anchorDay);
-          const previous = addMonths(next, -1, anchorDay);
+      // Each bill's cycle and the window of payments that can count towards it.
+      const cycles = flagged.map((txn) => {
+        const stored = txn.recurringDueDate as Date;
+        const anchorDay = stored.getUTCDate();
+        let next = utcDay(stored);
+        for (let k = 1; next < today; k++) next = addMonths(stored, k, anchorDay);
+        const previous = addMonths(next, -1, anchorDay);
+        const windowStart = new Date(
+          addMonths(previous, -HISTORY_CYCLES, anchorDay).getTime() - MATCH_WINDOW_DAYS * DAY_MS,
+        );
+        return { txn, anchorDay, next, previous, windowStart };
+      });
 
-          const payments = await Transaction.find(
-            {
-              userId: owner,
-              merchantKey: txn.merchantKey,
-              kind: { $ne: 'income' },
-              date: {
-                $gte: new Date(
-                  addMonths(previous, -HISTORY_CYCLES, anchorDay).getTime() -
-                    MATCH_WINDOW_DAYS * DAY_MS,
-                ),
-                $lte: today,
-              },
-            },
-            { date: 1 },
-          ).lean();
-          const paidThisCycle = payments.some((p) => p.date > previous && p.date <= today);
+      // PERF-4: one query for every bill's payments, split per merchant in memory.
+      const earliestWindow = new Date(Math.min(...cycles.map((c) => c.windowStart.getTime())));
+      const allPayments = await Transaction.find(
+        {
+          userId: owner,
+          merchantKey: { $in: [...new Set(flagged.map((t) => t.merchantKey))] },
+          kind: { $ne: 'income' },
+          date: { $gte: earliestWindow, $lte: today },
+        },
+        { date: 1, merchantKey: 1 },
+      ).lean();
+      const paymentsByMerchant = groupBy(allPayments, (p) => p.merchantKey);
 
-          const pastOffsets: (number | null)[] = [];
-          for (let k = 0; k < HISTORY_CYCLES; k++) {
-            const due = addMonths(previous, -k, anchorDay);
-            if (earliest && due < earliest.date) break; // no data that far back
-            const nearest = payments
-              .map((p) => daysBetween(due, p.date))
-              .filter((d) => Math.abs(d) <= MATCH_WINDOW_DAYS)
-              .sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-            pastOffsets.push(nearest ?? null);
-          }
+      const rows = cycles.map(({ txn, anchorDay, next, previous, windowStart }) => {
+        const payments = (paymentsByMerchant.get(txn.merchantKey) ?? []).filter(
+          (p) => p.date >= windowStart,
+        );
+        const paidThisCycle = payments.some((p) => p.date > previous && p.date <= today);
 
-          const view: ReminderView = {
-            transactionId: String(txn._id),
-            description: txn.description,
-            category: txn.category,
-            amountMinor: txn.amountMinor,
-            nextDueDate: next.toISOString(),
-            daysUntilDue: daysBetween(today, next),
-            paidThisCycle,
-            priority: null,
-            surfaced: false,
-          };
-          const input: ReminderInput = {
-            description: txn.description,
-            category: txn.category,
-            daysUntilDue: view.daysUntilDue,
-            paidThisCycle,
-            pastOffsets,
-          };
-          return { view, input };
-        }),
-      );
+        const pastOffsets: (number | null)[] = [];
+        for (let k = 0; k < HISTORY_CYCLES; k++) {
+          const due = addMonths(previous, -k, anchorDay);
+          if (earliest && due < earliest.date) break; // no data that far back
+          const nearest = payments
+            .map((p) => daysBetween(due, p.date))
+            .filter((d) => Math.abs(d) <= MATCH_WINDOW_DAYS)
+            .sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+          pastOffsets.push(nearest ?? null);
+        }
+
+        const view: ReminderView = {
+          transactionId: String(txn._id),
+          description: txn.description,
+          category: txn.category,
+          amountMinor: txn.amountMinor,
+          nextDueDate: next.toISOString(),
+          daysUntilDue: daysBetween(today, next),
+          paidThisCycle,
+          priority: null,
+          surfaced: false,
+        };
+        const input: ReminderInput = {
+          description: txn.description,
+          category: txn.category,
+          daysUntilDue: view.daysUntilDue,
+          paidThisCycle,
+          pastOffsets,
+        };
+        return { view, input };
+      });
 
       const { decisions, stats } = await deps.decisionLayer.surfaceReminders(
         rows.map((r) => r.input),

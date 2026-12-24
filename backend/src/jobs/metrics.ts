@@ -1,4 +1,4 @@
-import type { Logger } from '../config/logger.js';
+import { type Logger, safeError } from '../config/logger.js';
 import { correctionRate } from '../services/metrics.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -10,13 +10,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export function scheduleMetricsJob(
   logger: Logger,
-  { intervalMs = DAY_MS, firstRunMs = 60_000 } = {},
+  {
+    intervalMs = DAY_MS,
+    firstRunMs = 60_000,
+    shouldRun = () => Promise.resolve(true),
+  }: {
+    intervalMs?: number;
+    firstRunMs?: number;
+    /** SCAL-1: a lease check, so the daily KPI is logged once, not once per instance. */
+    shouldRun?: () => Promise<boolean>;
+  } = {},
 ) {
   const tick = async () => {
     try {
+      if (!(await shouldRun())) return;
       logger.info({ kpi: 'jev_correction_rate', ...(await correctionRate()) }, 'correction rate');
     } catch (err) {
-      logger.error({ err: err instanceof Error ? err.message : 'unknown' }, 'metrics job failed');
+      logger.error({ err: safeError(err) }, 'metrics job failed');
     }
   };
   const first = setTimeout(() => void tick(), firstRunMs);

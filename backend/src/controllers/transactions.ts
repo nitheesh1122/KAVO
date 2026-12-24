@@ -4,27 +4,11 @@ import {
   type ResolveReviewRequest,
   type UpdateTransactionRequest,
 } from '@kavo/shared';
-import type { Request, RequestHandler, Response } from 'express';
 
-import { AppError } from '../errors.js';
 import { parseQuery } from '../middleware/validate.js';
 import type { ReviewService } from '../services/review.js';
 import type { TransactionService } from '../services/transactions.js';
-
-const handle =
-  (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
-  (req, res, next) => {
-    fn(req, res).catch(next);
-  };
-
-/** `userId` always comes from the verified JWT, never from the request (§9.2). */
-function userIdOf(req: Request): string {
-  const userId = req.auth?.userId;
-  if (!userId) throw new AppError('AUTH_REQUIRED', 401, 'Sign in to continue');
-  return userId;
-}
-
-const idParam = (req: Request) => String(req.params.id ?? '');
+import { handle, idParam, userIdOf } from './http.js';
 
 export function createTransactionsController(transactions: TransactionService) {
   return {

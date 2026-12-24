@@ -1,4 +1,5 @@
 import { PRIVACY_NOTICE, type UploadBatchView } from '@kavo/shared';
+import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +7,7 @@ import { setAccessToken } from '../src/lib/api';
 import { type Handler, json, me, mockFetch, renderAt } from './helpers';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   setAccessToken(null);
 });
@@ -130,6 +132,7 @@ describe('onboarding upload', () => {
     const server = fakeServer({
       batches: [batchView({ status: 'processing' }), batchView({ status: 'done' })],
     });
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const { router } = renderAt('/onboarding/upload');
     expect(
       await screen.findByRole('heading', { name: 'Upload your first statement' }),
@@ -160,6 +163,11 @@ describe('onboarding upload', () => {
       '/onboarding/confirm?batch=b1',
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Cached money views are refreshed once the rows are in (PERF-3 staleTime).
+    const invalidatedKeys = invalidate.mock.calls.map((c) => c[0]?.queryKey?.[0]);
+    expect(invalidatedKeys).toEqual(
+      expect.arrayContaining(['transactions', 'dashboard', 'budgets', 'reminders']),
+    );
   });
 
   it('does not upload when the notice is dismissed', async () => {

@@ -20,12 +20,15 @@ import { CSRF_HEADER } from './middleware/cookies.js';
 import { requireCsrf } from './middleware/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error.js';
 import {
+  createCredentialLimiter,
   createForgotPasswordLimiter,
   createGlobalLimiter,
   createLoginLimiter,
+  createRegisterLimiter,
   createUploadLimiter,
   RATE_LIMITS,
   type RateLimits,
+  type StoreFactory,
 } from './middleware/rateLimit.js';
 import { requestContext } from './middleware/requestId.js';
 import { authRoutes } from './routes/auth.js';
@@ -35,13 +38,20 @@ import { healthRoutes } from './routes/health.js';
 import { meRoutes } from './routes/me.js';
 import { reviewRoutes, transactionRoutes } from './routes/transactions.js';
 import { uploadRoutes } from './routes/uploads.js';
+import { httpMetrics } from './middleware/httpMetrics.js';
+import { metricsRoutes } from './routes/metrics.js';
 import { createAuthService } from './services/auth.js';
-import type { Mailer } from './services/email.js';
+import { createMetricsRegistry, type MetricsRegistry } from './services/observability/registry.js';
+import { createMongoLoginBackoff } from './services/loginBackoff.js';
+import { MongoRateLimitStore } from './services/sharedState/rateLimitStore.js';
+import type { BackgroundTasks } from './services/background.js';
+import { type Mailer, withRetries } from './services/email.js';
 import { createBudgetService } from './services/budgets.js';
 import { createDashboardService } from './services/dashboard.js';
 import { createMeService } from './services/me.js';
 import { createReminderService } from './services/reminders.js';
 import { createReviewService } from './services/review.js';
+import { createSessionValidator } from './services/sessions.js';
 import { createTransactionService } from './services/transactions.js';
 import type { DecisionLayer } from './services/jev/decisionLayer.js';
 import type { UploadService } from './services/upload.js';
@@ -61,6 +71,10 @@ export interface AppDeps {
    * `server.ts` never passes this, so production always uses RATE_LIMITS.
    */
   rateLimits?: RateLimits;
+  /** Background work such as reset emails; tests pass theirs so they can wait for it. */
+  background?: BackgroundTasks;
+  /** OBS-1: shared with server.ts so jobs can add gauges; created here when omitted. */
+  metrics?: MetricsRegistry;
 }
 
 /**
@@ -78,6 +92,24 @@ export function createApp(deps: AppDeps): Express {
   if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
   app.use(requestContext(logger));
+  const metrics = deps.metrics ?? createMetricsRegistry();
+  app.use(httpMetrics(metrics));
+  metrics.gauge('kavo_jev_breaker_open', 'Jev circuit breaker open (1) or not (0)', () =>
+    deps.decisionLayer.breakerStatus() === 'open' ? 1 : 0,
+  );
+  // OBS-1: off unless METRICS_TOKEN is set; then a bearer token is required.
+  if (env.METRICS_TOKEN) app.use(metricsRoutes(metrics, env.METRICS_TOKEN));
+  // CRIT-1 groundwork: retries with backoff around whichever transport is configured.
+  const emailRetries = metrics.counter('kavo_email_retries_total', 'Email sends retried');
+  const emailFailures = metrics.counter(
+    'kavo_email_failures_total',
+    'Email sends that failed after every retry',
+  );
+  const mailer = withRetries(deps.mailer, {
+    logger,
+    onRetry: () => emailRetries.inc(),
+    onFailure: () => emailFailures.inc(),
+  });
   app.use(helmet());
   app.use(
     cors({
@@ -92,9 +124,20 @@ export function createApp(deps: AppDeps): Express {
 
   const api = Router();
   api.use(requireCsrf(env.CSRF_SECRET));
-  api.use(createGlobalLimiter(limits.globalPerMinute));
+  // SEC-3: with SHARED_STATE=mongo every instance shares rate-limit and backoff counters.
+  const shared = env.SHARED_STATE === 'mongo';
+  const storeFor: StoreFactory | undefined = shared
+    ? (prefix) => new MongoRateLimitStore(prefix)
+    : undefined;
+  api.use(createGlobalLimiter(limits.globalPerMinute, storeFor));
 
-  const authn = requireAuth(env.JWT_ACCESS_SECRET);
+  const sessions = createSessionValidator();
+  const authn = requireAuth(env.JWT_ACCESS_SECRET, sessions);
+  // One shared per-IP budget for every bcrypt-backed credential check (SEC-2).
+  const credentialLimiter = createCredentialLimiter(
+    limits.credentialPerMinute ?? RATE_LIMITS.credentialPerMinute,
+    storeFor,
+  );
   const authService = createAuthService(
     {
       accessSecret: env.JWT_ACCESS_SECRET,
@@ -103,8 +146,13 @@ export function createApp(deps: AppDeps): Express {
       refreshTtlMs: env.REFRESH_TTL,
       appUrl: env.APP_URL,
     },
-    deps.mailer,
+    mailer,
     logger,
+    {
+      sessions,
+      ...(shared ? { backoff: createMongoLoginBackoff() } : {}),
+      ...(deps.background ? { background: deps.background } : {}),
+    },
   );
 
   api.use(healthRoutes({ db: dbState, jevBreaker: () => deps.decisionLayer.breakerStatus() }));
@@ -113,17 +161,22 @@ export function createApp(deps: AppDeps): Express {
     authRoutes(
       createAuthController(authService, env),
       authn,
-      createLoginLimiter(limits.loginPerMinute),
-      createForgotPasswordLimiter(limits.forgotPasswordPer15Min),
+      createLoginLimiter(limits.loginPerMinute, storeFor),
+      createForgotPasswordLimiter(limits.forgotPasswordPer15Min, storeFor),
+      createRegisterLimiter(limits.registerPerMinute ?? RATE_LIMITS.registerPerMinute, storeFor),
+      credentialLimiter,
     ),
   );
-  api.use('/me', meRoutes(createMeController(createMeService(), env), authn));
+  api.use(
+    '/me',
+    meRoutes(createMeController(createMeService({ sessions }), env), authn, credentialLimiter),
+  );
   api.use(
     '/uploads',
     uploadRoutes(
       createUploadsController(deps.uploads),
       authn,
-      createUploadLimiter(limits.uploadsPerHour),
+      createUploadLimiter(limits.uploadsPerHour, storeFor),
       env.UPLOAD_MAX_MB * 1024 * 1024,
     ),
   );

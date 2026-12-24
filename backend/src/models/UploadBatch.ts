@@ -70,6 +70,8 @@ const uploadBatchSchema = new Schema(
       degraded: { type: Boolean, default: false },
     },
     startedAt: { type: Date, default: null },
+    /** Refreshed while an instance works on the batch; a stale one marks a crashed worker (SCAL-1). */
+    heartbeatAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
   },
   { timestamps: true, strict: 'throw' },
@@ -77,6 +79,11 @@ const uploadBatchSchema = new Schema(
 
 uploadBatchSchema.index({ userId: 1, createdAt: -1 });
 uploadBatchSchema.index({ status: 1, updatedAt: 1 });
+// PERF-1: batches that still owe a D7 near-duplicate check (retry job).
+uploadBatchSchema.index(
+  { duplicateCheckPending: 1 },
+  { name: 'duplicate_check_owed', partialFilterExpression: { duplicateCheckPending: true } },
+);
 
 export type UploadBatchAttrs = InferSchemaType<typeof uploadBatchSchema>;
 export type UploadBatchDoc = HydratedDocument<UploadBatchAttrs>;

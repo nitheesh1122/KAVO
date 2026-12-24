@@ -122,6 +122,16 @@ export function applyCategory(answer: JevAnswer | undefined): CategoryAction {
   }
 }
 
+/**
+ * The review reason a stored row carries, rebuilt from what was saved with it
+ * (UPL-1: review items lost to a crash between writes are recreated on re-run).
+ * Mirrors `applyCategory`: no confidence → unmade; otherwise the D2 band.
+ */
+export function reviewReasonForStored(confidence: number | null): ReviewReason {
+  if (confidence === null) return 'JEV_UNAVAILABLE';
+  return bandFor('D2', confidence) === 'review' ? 'LOW_CONFIDENCE' : 'MEDIUM_CONFIDENCE';
+}
+
 export type Kind = 'income' | 'expense' | 'transfer';
 
 /** D4: the structural kind stands unless Jev disagrees at ≥0.9 (P5). */

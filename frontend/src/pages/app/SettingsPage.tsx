@@ -126,16 +126,18 @@ function ChangePasswordForm() {
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const remove = useDeleteAccount();
   const [typed, setTyped] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
+  const [passwordError, setPasswordError] = useState<string>();
   const formId = useId();
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (typed.trim() !== DELETE_WORD) {
-      setError(`Type ${DELETE_WORD} to confirm`);
-      return;
-    }
-    remove.mutate();
+    const wordOk = typed.trim() === DELETE_WORD;
+    setError(wordOk ? undefined : `Type ${DELETE_WORD} to confirm`);
+    setPasswordError(password ? undefined : 'Enter your password');
+    if (!wordOk || !password) return;
+    remove.mutate({ currentPassword: password });
   };
 
   return (
@@ -165,6 +167,14 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
           error={error}
           data-autofocus
           onChange={(event) => setTyped(event.target.value)}
+        />
+        <TextField
+          label="Your password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          error={passwordError}
+          onChange={(event) => setPassword(event.target.value)}
         />
         {remove.isError && (
           <Alert tone="error" title="We couldn’t delete your account">

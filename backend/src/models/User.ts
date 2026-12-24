@@ -14,6 +14,11 @@ const userSchema = new Schema(
       completedAt: { type: Date, default: null },
     },
     lastLoginAt: { type: Date, default: null },
+    /**
+     * Session generation (ACC-1, DECISIONS.md A26). Bumped on password change and
+     * reset; access tokens carry it and stop working once it moves on.
+     */
+    authVersion: { type: Number, required: true, default: 0 },
   },
   { timestamps: true, strict: 'throw' },
 );

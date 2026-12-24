@@ -9,6 +9,8 @@ import type {
 import { Types } from 'mongoose';
 
 import { Transaction } from '../models/Transaction.js';
+import { monthStart } from './calendar.js';
+import { monthlySpendByCategory } from './spending.js';
 
 /**
  * Dashboard read model (§6, A20). All arithmetic is integer paise on the server
@@ -35,7 +37,6 @@ const MONTHS = [
 const CATEGORY_INSIGHTS = 3;
 
 const dayStart = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
-const monthStart = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 1));
 
 function dateFilter(range: DashboardRange): Record<string, Date> | undefined {
   if (!range.from && !range.to) return undefined;
@@ -70,19 +71,8 @@ async function latestDate(userId: string): Promise<Date | null> {
 }
 
 /** Spending per category for one calendar month, as positive magnitudes in paise. */
-async function monthSpend(userId: string, year: number, month: number) {
-  const rows = await Transaction.aggregate<{ _id: string; total: number }>([
-    {
-      $match: {
-        userId: new Types.ObjectId(userId),
-        kind: 'expense',
-        date: { $gte: monthStart(year, month), $lt: monthStart(year, month + 1) },
-      },
-    },
-    { $group: { _id: '$category', total: { $sum: '$amountMinor' } } },
-  ]);
-  return new Map(rows.map((r) => [r._id, -r.total]));
-}
+const monthSpend = (userId: string, year: number, month: number) =>
+  monthlySpendByCategory(new Types.ObjectId(userId), year, month);
 
 async function monthIncome(userId: string, year: number, month: number): Promise<number> {
   const [row] = await Transaction.aggregate<{ total: number }>([

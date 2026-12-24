@@ -1,4 +1,9 @@
-import { type ChangePasswordRequest, PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
+import {
+  type ChangePasswordRequest,
+  type DeleteAccountRequest,
+  PRIVACY_NOTICE,
+  type UpdatePrefsRequest,
+} from '@kavo/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { apiRequest, setAccessToken } from '../../lib/api';
@@ -12,7 +17,9 @@ export const accountApi = {
   completeOnboarding: () => apiRequest<undefined>('/me/onboarding/complete', { method: 'POST' }),
   changePassword: (body: ChangePasswordRequest) =>
     apiRequest<{ accessToken: string }>('/auth/change-password', { method: 'POST', body }),
-  deleteAccount: () => apiRequest<undefined>('/me', { method: 'DELETE' }),
+  /** SEC-5: deletion re-checks the current password. */
+  deleteAccount: (body: DeleteAccountRequest) =>
+    apiRequest<undefined>('/me', { method: 'DELETE', body }),
 };
 
 /** True once the signed-in user has accepted the current privacy notice. */

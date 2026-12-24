@@ -53,6 +53,42 @@ describe('apiRequest', () => {
     expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
   });
 
+  it('retries a refresh once when another tab won the race (AUTH-1)', async () => {
+    let refreshCalls = 0;
+    mockFetch(() => {
+      refreshCalls += 1;
+      return refreshCalls === 1
+        ? json(401, { error: { code: 'TOKEN_INVALID', message: 'Session expired' } })
+        : json(200, { data: { accessToken: 'winner-token' } });
+    });
+    await expect(refreshSession()).resolves.toBe(true);
+    expect(refreshCalls).toBe(2);
+  });
+
+  it('gives up after the single retry when the session is really gone', async () => {
+    const calls = mockFetch(() =>
+      json(401, { error: { code: 'TOKEN_INVALID', message: 'Session expired' } }),
+    );
+    await expect(refreshSession()).resolves.toBe(false);
+    expect(calls.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(2);
+  });
+
+  it('holds a cross-tab Web Lock around the refresh where supported (AUTH-1)', async () => {
+    const held: string[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      locks: {
+        request: async (name: string, fn: () => Promise<unknown>) => {
+          held.push(name);
+          return fn();
+        },
+      },
+    });
+    mockFetch(() => json(200, { data: { accessToken: 'a' } }));
+    await expect(refreshSession()).resolves.toBe(true);
+    expect(held).toEqual(['kavo-refresh']);
+  });
+
   it('surfaces the server error code and field messages', async () => {
     mockFetch(() =>
       json(400, {

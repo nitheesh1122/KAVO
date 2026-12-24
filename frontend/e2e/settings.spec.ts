@@ -35,11 +35,12 @@ test('settings: hide amounts, change password, delete the account', async ({ pag
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-  // Delete the account: typed confirmation, then it can no longer sign in.
+  // Delete the account: typed confirmation and the password, then it can no longer sign in.
   await page.goto('/app/settings');
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await dialog.getByLabel('Your password', { exact: true }).fill('green-hill-77');
   await dialog.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);

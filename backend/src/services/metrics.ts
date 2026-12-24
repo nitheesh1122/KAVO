@@ -7,7 +7,8 @@ import { Transaction } from '../models/Transaction.js';
  */
 export async function correctionRate(windowDays = 30, now = new Date()) {
   const since = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
-  const decidedFilter = { jevCategory: { $ne: null }, createdAt: { $gte: since } };
+  // `$type: 'string'` (equivalent to non-null here) lets the partial index serve it.
+  const decidedFilter = { jevCategory: { $type: 'string' as const }, createdAt: { $gte: since } };
   const [decided, corrected] = await Promise.all([
     Transaction.countDocuments(decidedFilter),
     Transaction.countDocuments({

@@ -1,4 +1,4 @@
-import type { Logger } from '../config/logger.js';
+import { type Logger, safeError } from '../config/logger.js';
 
 export interface EmailMessage {
   to: string;
@@ -46,6 +46,47 @@ export async function sendSafely(mailer: Mailer, message: EmailMessage, logger: 
   try {
     await mailer.send(message);
   } catch (err) {
-    logger.error({ err: err instanceof Error ? err.message : 'unknown' }, 'email send failed');
+    logger.error({ err: safeError(err) }, 'email send failed');
   }
+}
+
+/** CRIT-1 groundwork (A29): how hard a send is retried before it counts as failed. */
+export const EMAIL_RETRY = { attempts: 3, baseDelayMs: 1_000 } as const;
+
+/**
+ * Wraps any transport with retries and backoff (1 s, 2 s, …) and reports
+ * retries and final failures as counts, never message content. Provider-neutral:
+ * a real transport added later (CRIT-1) gets the same behaviour unchanged.
+ * Sends run in the background (SEC-6), so retrying never delays a response.
+ */
+export function withRetries(
+  mailer: Mailer,
+  options: {
+    logger: Logger;
+    attempts?: number;
+    baseDelayMs?: number;
+    onRetry?: () => void;
+    onFailure?: () => void;
+  },
+): Mailer {
+  const attempts = options.attempts ?? EMAIL_RETRY.attempts;
+  const baseDelayMs = options.baseDelayMs ?? EMAIL_RETRY.baseDelayMs;
+  return {
+    async send(message) {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await mailer.send(message);
+          return;
+        } catch (err) {
+          if (attempt >= attempts) {
+            options.onFailure?.();
+            throw err;
+          }
+          options.onRetry?.();
+          options.logger.warn({ attempt, err: safeError(err) }, 'email send failed, retrying');
+          await new Promise((resolve) => setTimeout(resolve, baseDelayMs * 2 ** (attempt - 1)));
+        }
+      }
+    },
+  };
 }

@@ -1,23 +1,9 @@
-import { PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
-import type { Request, RequestHandler, Response } from 'express';
+import { type DeleteAccountRequest, PRIVACY_NOTICE, type UpdatePrefsRequest } from '@kavo/shared';
 
 import type { Env } from '../config/env.js';
-import { AppError } from '../errors.js';
 import { clearSessionCookies } from '../middleware/cookies.js';
 import type { MeService } from '../services/me.js';
-
-const handle =
-  (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
-  (req, res, next) => {
-    fn(req, res).catch(next);
-  };
-
-/** `userId` always comes from the verified JWT, never from the request (§9.2). */
-function userIdOf(req: Request): string {
-  const userId = req.auth?.userId;
-  if (!userId) throw new AppError('AUTH_REQUIRED', 401, 'Sign in to continue');
-  return userId;
-}
+import { handle, userIdOf } from './http.js';
 
 export function createMeController(me: MeService, env: Pick<Env, 'NODE_ENV' | 'COOKIE_DOMAIN'>) {
   return {
@@ -31,9 +17,10 @@ export function createMeController(me: MeService, env: Pick<Env, 'NODE_ENV' | 'C
       res.status(204).end();
     }),
 
-    /** `DELETE /me` (+CSRF): full cascade, then the session cookies are cleared. */
+    /** `DELETE /me` (+CSRF, current password): full cascade, then the cookies are cleared. */
     deleteAccount: handle(async (req, res) => {
-      await me.deleteAccount(userIdOf(req));
+      const { currentPassword } = req.body as DeleteAccountRequest;
+      await me.deleteAccount(userIdOf(req), currentPassword);
       clearSessionCookies(res, env);
       res.status(204).end();
     }),

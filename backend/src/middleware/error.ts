@@ -1,7 +1,7 @@
 import type { ErrorEnvelope } from '@kavo/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 
-import type { Logger } from '../config/logger.js';
+import { type Logger, safeError } from '../config/logger.js';
 import { AppError } from '../errors.js';
 
 export { AppError };
@@ -50,7 +50,7 @@ export function createErrorHandler(logger?: Logger): ErrorRequestHandler {
       {
         requestId: req.requestId,
         route: req.originalUrl.split('?')[0],
-        err: err instanceof Error ? { name: err.name, message: err.message } : 'non-error thrown',
+        err: safeError(err),
       },
       'unhandled error',
     );

@@ -196,3 +196,63 @@ describe('retry scheduler', () => {
     expect(runOnce).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('retry backoff (REL-1, DECISIONS.md A26)', () => {
+  /** A Jev that answers every call but never with a usable category (like a refusal). */
+  const refusingLayer = () => buildLayer([]).layer;
+
+  it('backs off rows that stay undecided instead of re-asking every run', async () => {
+    const { s } = await importUndecided();
+    const rows = sample(FILE).entry.validRows;
+    let clock = new Date('2026-12-01T00:00:00Z');
+    const retry = createRetryService({ decisionLayer: refusingLayer(), logger, now: () => clock });
+
+    expect(await retry.runOnce()).toEqual({ attempted: rows, decided: 0, stillPending: rows });
+    const after = await Transaction.find({ userId: s.userId }).lean();
+    expect(after.every((t) => t.decisionAttempts === 1)).toBe(true);
+    expect(after.every((t) => t.nextDecisionAt?.getTime() === clock.getTime() + 15 * 60_000)).toBe(
+      true,
+    );
+    // Still undecided and still in review: nothing is discarded or guessed.
+    expect(after.every((t) => t.category === 'Other' && t.reviewStatus === 'pending')).toBe(true);
+
+    // Immediately again: everything is waiting.
+    expect((await retry.runOnce()).attempted).toBe(0);
+
+    // After the wait the rows are asked again and the next wait doubles.
+    clock = new Date(clock.getTime() + 16 * 60_000);
+    expect((await retry.runOnce()).attempted).toBe(rows);
+    const again = await Transaction.findOne({ userId: s.userId }).lean();
+    expect(again?.decisionAttempts).toBe(2);
+    expect(again?.nextDecisionAt?.getTime()).toBe(clock.getTime() + 30 * 60_000);
+  });
+
+  it('caps the wait at one day', async () => {
+    const { nextDecisionDelayMs } = await import('../../src/services/retryPending.js');
+    expect(nextDecisionDelayMs(1)).toBe(15 * 60_000);
+    expect(nextDecisionDelayMs(3)).toBe(60 * 60_000);
+    expect(nextDecisionDelayMs(50)).toBe(24 * 60 * 60_000);
+  });
+
+  it('does not let rows that can never be decided block other users (head-of-line)', async () => {
+    const stuck = await importUndecided();
+    const later = await importUndecided();
+    const rows = sample(FILE).entry.validRows;
+    const clock = new Date('2026-12-01T00:00:00Z');
+    const retry = createRetryService({
+      decisionLayer: refusingLayer(),
+      logger,
+      maxRowsPerRun: rows,
+      now: () => clock,
+    });
+
+    await retry.runOnce(); // the oldest rows (first user) are tried and back off
+    expect(await Transaction.countDocuments({ userId: stuck.s.userId, decisionAttempts: 1 })).toBe(
+      rows,
+    );
+    await retry.runOnce(); // the same run cadence now reaches the second user's rows
+    expect(await Transaction.countDocuments({ userId: later.s.userId, decisionAttempts: 1 })).toBe(
+      rows,
+    );
+  });
+});

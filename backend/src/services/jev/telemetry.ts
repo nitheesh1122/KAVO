@@ -22,8 +22,28 @@ function minConfidence(answers: JevAnswers): number | null {
 }
 
 /**
- * `jevdecisions` audit log (§5.9). The state is stored only as a SHA-256 digest;
- * no description, amount or identity is ever written here.
+ * PRIV-2: the audit log keeps each answer's type and confidence, not its value.
+ * A D3 choice is a merchant key, which can come from personal names in UPI
+ * descriptions, and `jevdecisions` is not tied to a user, so it can't be
+ * removed on account deletion.
+ */
+export function summariseAnswers(
+  answers: JevAnswers,
+): Record<string, { type: string; confidence?: number }> {
+  return Object.fromEntries(
+    Object.entries(answers).map(([id, a]) => [
+      id,
+      'confidence' in a && typeof a.confidence === 'number'
+        ? { type: a.type, confidence: a.confidence }
+        : { type: a.type },
+    ]),
+  );
+}
+
+/**
+ * `jevdecisions` audit log (§5.9). The state is stored only as a SHA-256 digest
+ * and answers only as type + confidence; no description, amount, identity or
+ * answer value is ever written here.
  */
 export function createTelemetry() {
   return {
@@ -32,7 +52,7 @@ export function createTelemetry() {
         source: entry.source,
         questionIds: entry.questionIds,
         stateDigest: createHash('sha256').update(canonicalJson(entry.state)).digest('hex'),
-        answers: entry.answers,
+        answers: summariseAnswers(entry.answers),
         confidence: minConfidence(entry.answers),
         latencyMs: entry.latencyMs,
         usage: entry.usage,

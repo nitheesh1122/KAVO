@@ -11,6 +11,8 @@ const refreshTokenSchema = new Schema(
     familyId: { type: String, required: true, index: true },
     expiresAt: { type: Date, required: true, expires: 0 },
     revokedAt: { type: Date, default: null },
+    /** When this token was consumed by a rotation (not by logout or theft revocation). */
+    rotatedAt: { type: Date, default: null },
     replacedBy: { type: Schema.Types.ObjectId, ref: 'RefreshToken', default: null },
     userAgent: { type: String, default: null, maxlength: 512 },
   },

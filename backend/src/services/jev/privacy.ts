@@ -46,7 +46,28 @@ const AMOUNT_LIKE = /^\s*[-+]?\s*(?:₹|rs\.?|inr)?\s*[-+]?\d[\d,]*(?:\.\d+)?\s*
 /** Contact handles inside a cell: emails, UPI-style `name@bank` handles, Indian mobile numbers. */
 const CONTACT_IN_TEXT = /[^\s/|,;]+@[^\s/|,;]+|(?<!\d)[6-9]\d{9}(?!\d)/g;
 
-export const MASK = { amount: '<amount>', contact: '<contact>', empty: '<empty>' } as const;
+/** Same shape as `EMAIL_LIKE`, for replacing every occurrence. */
+const EMAIL_IN_TEXT = new RegExp(EMAIL_LIKE.source, 'g');
+
+export const MASK = {
+  amount: '<amount>',
+  contact: '<contact>',
+  empty: '<empty>',
+  number: '<number>',
+} as const;
+
+/**
+ * Masks a transaction description before it leaves the server (decision 14,
+ * DECISIONS.md A26). Contact handles (emails, UPI `name@bank` handles, Indian
+ * mobile numbers) become `<contact>`; a description that is nothing but a number
+ * (a cheque or UTR reference) becomes `<number>`. Merchant words pass through so
+ * Jev can still judge the row. Deterministic (Tier A), applied to every outbound
+ * description (D2–D4, D6, D7 and correction examples).
+ */
+export function maskDescription(value: string): string {
+  const masked = value.replace(CONTACT_IN_TEXT, MASK.contact).replace(EMAIL_IN_TEXT, MASK.contact);
+  return AMOUNT_LIKE.test(masked) ? MASK.number : masked;
+}
 
 /**
  * Masks one CSV cell for the D1 sample rows (DECISIONS.md A8): a money-shaped

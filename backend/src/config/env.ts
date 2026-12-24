@@ -18,6 +18,14 @@ const durationMs = z
 
 const secret = z.string().min(32, 'must be at least 32 characters');
 
+/** SEC-3: shared counters by default in production, where several instances may run. */
+export function resolveSharedState(
+  nodeEnv: 'development' | 'test' | 'production',
+  value: 'memory' | 'mongo' | undefined,
+): 'memory' | 'mongo' {
+  return value ?? (nodeEnv === 'production' ? 'mongo' : 'memory');
+}
+
 /**
  * Validated runtime configuration (§4 env vars). A missing or weak secret fails
  * fast at boot. TypeSafe/Jev variables are deliberately absent: only
@@ -44,6 +52,15 @@ const envSchema = z
 
     UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(20).default(5),
 
+    /**
+     * Where rate-limit and login-backoff counters live (SEC-3, A29): `memory`
+     * for one instance, `mongo` so every instance shares them. Defaults to
+     * `mongo` in production and `memory` elsewhere.
+     */
+    SHARED_STATE: z.enum(['memory', 'mongo']).optional(),
+    /** Bearer token for `GET /metrics` (OBS-1); the endpoint is off when unset. */
+    METRICS_TOKEN: secret.optional(),
+
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -65,7 +82,11 @@ const envSchema = z
         message: 'the console email transport is not allowed in production',
       });
     }
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    SHARED_STATE: resolveSharedState(env.NODE_ENV, env.SHARED_STATE),
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 

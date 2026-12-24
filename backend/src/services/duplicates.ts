@@ -5,6 +5,7 @@ import { ReviewItem } from '../models/ReviewItem.js';
 import { Transaction } from '../models/Transaction.js';
 import { UploadBatch } from '../models/UploadBatch.js';
 import { DAY_MS, daysBetween } from './calendar.js';
+import { groupBy } from './concurrency.js';
 import type { DecisionLayer } from './jev/decisionLayer.js';
 
 /**
@@ -27,7 +28,12 @@ export function createDuplicateService(deps: {
   return {
     /** Returns the number of review items opened. Marks the batch pending when Jev is unavailable. */
     async checkBatch(batchId: Types.ObjectId): Promise<number> {
-      const rows = await Transaction.find({ batchId }).sort({ date: 1, _id: 1 }).lean();
+      // PERF-1: scoped to the owner so the {userId, batchId} index serves it.
+      const batch = await UploadBatch.findById(batchId, { userId: 1 }).lean();
+      if (!batch) return 0;
+      const rows = await Transaction.find({ userId: batch.userId, batchId })
+        .sort({ date: 1, _id: 1 })
+        .lean();
       const first = rows[0];
       const last = rows.at(-1);
       if (!first || !last) return 0;
@@ -44,9 +50,7 @@ export function createDuplicateService(deps: {
       })
         .sort({ date: 1, _id: 1 })
         .lean();
-      const byAmount = new Map<number, typeof pool>();
-      for (const t of pool)
-        byAmount.set(t.amountMinor, [...(byAmount.get(t.amountMinor) ?? []), t]);
+      const byAmount = groupBy(pool, (t) => t.amountMinor);
 
       const alreadyAsked = new Set(
         (
@@ -97,22 +101,29 @@ export function createDuplicateService(deps: {
         return 0;
       }
 
-      let opened = 0;
-      for (const [i, { row, candidates }] of checks.entries()) {
+      // PERF-4: one insert and one update for every flagged pair.
+      const flagged = checks.flatMap(({ row, candidates }, i) => {
         const index = matches[i];
         const match = index === null || index === undefined ? undefined : candidates[index];
-        if (!match) continue;
-        await ReviewItem.create({
-          userId: row.userId,
-          type: 'duplicate',
-          transactionId: row._id,
-          batchId,
-          reason: 'NEAR_DUPLICATE',
-          candidates: [{ value: String(match._id) }],
-        });
-        await Transaction.updateOne({ _id: row._id }, { $set: { reviewStatus: 'pending' } });
-        opened += 1;
+        return match ? [{ row, match }] : [];
+      });
+      if (flagged.length > 0) {
+        await ReviewItem.insertMany(
+          flagged.map(({ row, match }) => ({
+            userId: row.userId,
+            type: 'duplicate' as const,
+            transactionId: row._id,
+            batchId,
+            reason: 'NEAR_DUPLICATE' as const,
+            candidates: [{ value: String(match._id) }],
+          })),
+        );
+        await Transaction.updateMany(
+          { _id: { $in: flagged.map(({ row }) => row._id) } },
+          { $set: { reviewStatus: 'pending' } },
+        );
       }
+      const opened = flagged.length;
       const reviewCount = await ReviewItem.countDocuments({ batchId, status: 'pending' });
       await UploadBatch.updateOne(
         { _id: batchId },

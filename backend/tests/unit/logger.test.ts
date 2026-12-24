@@ -44,3 +44,25 @@ describe('logger redaction (§10.3)', () => {
     expect(out).toContain('[REDACTED]');
   });
 });
+
+describe('safeError (LOG-1)', () => {
+  it('keeps the class and code but strips values embedded in the message', async () => {
+    const { safeError } = await import('../../src/config/logger.js');
+    const cast = new Error('Cast to ObjectId failed for value "asha@example.com" (type string)');
+    cast.name = 'CastError';
+    expect(safeError(cast)).toEqual({
+      name: 'CastError',
+      message: 'Cast to ObjectId failed for value […] (type string)',
+    });
+    const dup = Object.assign(
+      new Error("E11000 dup key: { email: 'ravi@example.com' } 9876543210"),
+      {
+        code: 11000,
+      },
+    );
+    const summary = safeError(dup);
+    expect(summary.code).toBe(11000);
+    expect(summary.message).not.toMatch(/ravi|9876543210/);
+    expect(safeError('boom')).toEqual({ name: 'NonError', message: 'non-error thrown' });
+  });
+});

@@ -157,7 +157,10 @@ describe('DELETE /me', () => {
     expect(Object.values(before).every((n) => n > 0)).toBe(true);
     const keptBefore = await countFor(keep.userId);
 
-    const res = await request(ctx.app).delete('/api/v1/me').set(s.headers);
+    const res = await request(ctx.app)
+      .delete('/api/v1/me')
+      .set(s.headers)
+      .send({ currentPassword: PASSWORD });
     expect(res.status).toBe(204);
     const cleared = getCookie(res, REFRESH_COOKIE);
     expect(cleared?.value).toBe('');
@@ -170,6 +173,27 @@ describe('DELETE /me', () => {
     const after = await request(ctx.app).get('/api/v1/auth/me').set(s.headers);
     expect(after.status).toBe(401);
     expect((await login(ctx, email, PASSWORD)).status).toBe(401);
+    // ACC-1: nor can it write anything back for the deleted account.
+    const write = await request(ctx.app)
+      .post('/api/v1/budgets')
+      .set(s.headers)
+      .send({ category: 'Groceries', limitMinor: 500_000 });
+    expect(write.status).toBe(401);
+  });
+
+  it('requires the current password (SEC-5) and deletes nothing without it', async () => {
+    const ctx = buildTestApp();
+    const s = await signInNewUser(ctx.app);
+    const missing = await request(ctx.app).delete('/api/v1/me').set(s.headers);
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.code).toBe('VALIDATION_FAILED');
+    const wrong = await request(ctx.app)
+      .delete('/api/v1/me')
+      .set(s.headers)
+      .send({ currentPassword: 'not-my-password-1' });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(await User.countDocuments({ _id: s.userId })).toBe(1);
   });
 
   it('needs a session and the CSRF token', async () => {
@@ -227,5 +251,80 @@ describe('reset email limit', () => {
     const third = await send();
     expect(third.status).toBe(429);
     expect(third.body.error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('session generation (ACC-1)', () => {
+  it("ends other devices' access tokens on a password change, not 15 minutes later", async () => {
+    const ctx = buildTestApp();
+    const s = await signInNewUser(ctx.app);
+    const email = await emailOf(s.userId);
+    const other = await login(ctx, email, PASSWORD);
+    const otherToken = (other.body as { data: { accessToken: string } }).data.accessToken;
+    const otherAuth = { Authorization: `Bearer ${otherToken}` };
+    expect((await request(ctx.app).get('/api/v1/auth/me').set(otherAuth)).status).toBe(200);
+
+    const changed = await request(ctx.app)
+      .post('/api/v1/auth/change-password')
+      .set(s.headers)
+      .send({ currentPassword: PASSWORD, newPassword: 'green-hill-77' });
+    expect(changed.status).toBe(200);
+    const fresh = (changed.body as { data: { accessToken: string } }).data.accessToken;
+
+    expect((await request(ctx.app).get('/api/v1/auth/me').set(otherAuth)).status).toBe(401);
+    // This device continues with the token the change returned.
+    const mine = await request(ctx.app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${fresh}`);
+    expect(mine.status).toBe(200);
+  });
+});
+
+describe('credential rate limits (SEC-2)', () => {
+  it('limits sign-ups per IP', async () => {
+    const ctx = buildTestApp({
+      rateLimits: {
+        globalPerMinute: 1000,
+        loginPerMinute: 1000,
+        uploadsPerHour: 10,
+        registerPerMinute: 2,
+      },
+    });
+    const register = (i: number) =>
+      request(ctx.app)
+        .post('/api/v1/auth/register')
+        .send({ email: `limit${i}-${Date.now()}@example.com`, password: PASSWORD });
+    expect((await register(1)).status).toBe(201);
+    expect((await register(2)).status).toBe(201);
+    const third = await register(3);
+    expect(third.status).toBe(429);
+    expect(third.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('shares one per-IP budget across reset, change-password and deletion', async () => {
+    const ctx = buildTestApp({
+      rateLimits: {
+        globalPerMinute: 1000,
+        loginPerMinute: 1000,
+        uploadsPerHour: 10,
+        credentialPerMinute: 2,
+      },
+    });
+    const s = await signInNewUser(ctx.app);
+    const reset = () =>
+      request(ctx.app)
+        .post('/api/v1/auth/reset-password')
+        .send({ token: 'not-a-real-token', password: 'green-hill-77' });
+    expect((await reset()).status).toBe(400);
+    const wrongDelete = await request(ctx.app)
+      .delete('/api/v1/me')
+      .set(s.headers)
+      .send({ currentPassword: 'not-my-password-1' });
+    expect(wrongDelete.status).toBe(400);
+    const change = await request(ctx.app)
+      .post('/api/v1/auth/change-password')
+      .set(s.headers)
+      .send({ currentPassword: PASSWORD, newPassword: 'green-hill-77' });
+    expect(change.status).toBe(429);
   });
 });

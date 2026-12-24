@@ -112,7 +112,7 @@ describe('settings page', () => {
     expect(await screen.findByText('Your current password is incorrect')).toBeInTheDocument();
   });
 
-  it('deletes the account only after typing DELETE, then signs out', async () => {
+  it('deletes the account only after typing DELETE and the password, then signs out', async () => {
     const server = fakeServer();
     const { router } = renderAt('/app/settings');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }));
@@ -128,7 +128,18 @@ describe('settings page', () => {
       target: { value: 'DELETE' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete everything' }));
+    // SEC-5: the password is required too.
+    expect(await within(dialog).findByText('Enter your password')).toBeInTheDocument();
+    expect(server.sent('DELETE', '/me')).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'blue-river-42' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete everything' }));
     await waitFor(() => expect(server.sent('DELETE', '/me')).toHaveLength(1));
+    expect(JSON.parse(String(server.sent('DELETE', '/me')[0]?.init.body))).toEqual({
+      currentPassword: 'blue-river-42',
+    });
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
   });
 });
